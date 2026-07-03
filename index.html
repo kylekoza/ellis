@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MAYDAY! Emergency Shift — Captain Ellis</title>
+<style>
+  :root{
+    --amber:#ffb300; --red:#ff3b30; --green:#39d353; --blue:#4aa3d8;
+    --panel:#0d1626; --panel2:#131f33; --line:#2a3f5f; --text:#dce8f8;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#060b14;color:var(--text);
+    font-family:"Avenir Next","Segoe UI",system-ui,sans-serif;overflow:hidden;
+    user-select:none;-webkit-user-select:none;touch-action:manipulation}
+  #wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{position:relative;width:100%;height:100%;max-width:177.7vh;max-height:56.25vw}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;text-align:center;padding:12px;z-index:10}
+  .hidden{display:none !important}
+  .panel{background:rgba(10,18,32,.93);border:1px solid var(--line);border-radius:14px;
+    padding:clamp(12px,2.6vh,20px) 24px;max-width:680px;width:96%;box-shadow:0 18px 60px rgba(0,0,0,.6);
+    max-height:96%;overflow-y:auto}
+  .panel.wide{max-width:860px}
+  h1{font-size:clamp(28px,5.6vw,50px);letter-spacing:2px;color:var(--amber);
+    text-shadow:0 0 24px rgba(255,179,0,.35);font-weight:800}
+  h2{font-size:clamp(17px,3.2vw,24px);margin-bottom:8px;color:var(--amber)}
+  .sub{opacity:.85;margin:6px 0 3px;font-size:clamp(12.5px,2.3vw,15.5px)}
+  .mono{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+
+  button{cursor:pointer;border:none;border-radius:10px;font-weight:700;
+    font-family:inherit;color:#081018;transition:transform .08s, filter .12s}
+  button:active{transform:scale(.96)}
+  .big{background:var(--amber);font-size:clamp(15px,2.8vw,19px);padding:12px 30px;
+    margin-top:12px;letter-spacing:1px;box-shadow:0 5px 0 #9c6d00}
+  .big:active{box-shadow:0 2px 0 #9c6d00;transform:translateY(3px)}
+  .ghost{background:transparent;color:var(--text);border:1px solid var(--line);
+    padding:8px 16px;font-size:13.5px;margin:8px 4px 0}
+
+  /* cards (routes / upgrades / hangar / ency) */
+  .cardrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+  .card{background:var(--panel2);border:1.5px solid var(--line);border-radius:12px;
+    padding:12px 14px;width:clamp(170px,26%,215px);color:var(--text);text-align:left;
+    font-size:13px;line-height:1.45;display:flex;flex-direction:column;gap:5px}
+  .card:hover{border-color:var(--amber);filter:brightness(1.18)}
+  .card .cicon{font-size:26px}
+  .card .cname{font-weight:800;font-size:14.5px;color:#fff}
+  .card .cdesc{opacity:.8;font-size:12.5px}
+  .risk{display:inline-block;border-radius:6px;padding:1px 8px;font-weight:800;font-size:11.5px}
+  .r0{background:#12401f;color:#6ee787}.r1{background:#4a3a08;color:#ffd24a}
+  .r2{background:#4a1210;color:#ff6a5f}.r3{background:#2a0a35;color:#d98cff}
+  .tag{display:inline-block;background:#1c2c48;border-radius:6px;padding:1px 7px;
+    font-size:11px;margin:1px 2px 1px 0}
+  .statbar{height:6px;background:#22314b;border-radius:3px;overflow:hidden;margin:1px 0 4px}
+  .statbar i{display:block;height:100%;background:var(--blue)}
+
+  /* decision */
+  #decision .panel{border-color:#7a1f1f;box-shadow:0 0 60px rgba(255,59,48,.25)}
+  .mayday-band{background:var(--red);color:#fff;font-weight:800;letter-spacing:3px;
+    padding:5px 12px;border-radius:8px;display:inline-block;margin-bottom:8px;
+    animation:blink 1s steps(2) infinite;font-size:clamp(13px,2.5vw,17px)}
+  @keyframes blink{50%{opacity:.45}}
+  .em-desc{font-size:clamp(13px,2.5vw,16px);line-height:1.5;margin:5px 0 3px}
+  .based{font-size:11.5px;opacity:.65;font-style:italic;margin:5px 0 7px}
+  .choice{display:block;width:100%;text-align:left;background:var(--panel2);
+    color:var(--text);border:1px solid var(--line);padding:9px 13px;margin:6px 0;
+    border-radius:10px;font-size:clamp(12.5px,2.3vw,15px)}
+  .choice:hover{border-color:var(--amber);filter:brightness(1.15)}
+  .choice small{display:block;font-weight:400;opacity:.7;margin-top:2px;font-size:.85em}
+  #timerbar{height:8px;background:#22314b;border-radius:4px;overflow:hidden;margin:8px 0 2px}
+  #timerfill{height:100%;background:var(--red);width:100%}
+
+  /* debrief */
+  .stamp{font-size:clamp(22px,4.6vw,38px);font-weight:900;letter-spacing:2px;
+    transform:rotate(-4deg);display:inline-block;padding:5px 16px;border:4px solid;
+    border-radius:8px;margin:4px 0 8px}
+  .report{text-align:left;background:#0a1322;border:1px dashed var(--line);border-radius:8px;
+    padding:10px 13px;font-size:12.8px;line-height:1.65;margin-top:6px}
+  .report b{color:var(--amber)}
+  .statline{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;
+    padding:2px 2px;border-bottom:1px dotted #223452}
+  .repbarrow{display:flex;align-items:center;gap:10px;margin:10px 0 2px;font-size:13px}
+  .repbar{flex:1;height:14px;background:#22314b;border-radius:7px;overflow:hidden}
+  .repbar i{display:block;height:100%;background:linear-gradient(90deg,#ff5b4a,#ffd24a 45%,#39d353 75%);transition:width 1.2s}
+
+  /* HUD */
+  #hud{position:absolute;left:0;right:0;top:0;padding:8px 60px 0 10px;display:none;
+    justify-content:space-between;z-index:5;pointer-events:none;font-size:clamp(10px,1.8vw,14px);gap:8px}
+  .gauges{display:flex;gap:11px;background:rgba(6,12,22,.7);border:1px solid var(--line);
+    border-radius:10px;padding:7px 12px;flex-wrap:wrap}
+  .g{text-align:center;min-width:52px}
+  .g .lbl{font-size:.7em;opacity:.65;letter-spacing:1px}
+  .g .val{font-weight:800;font-size:1.2em}
+  #hudR{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+  #papi{display:flex;gap:5px;align-items:center;background:rgba(6,12,22,.7);
+    border:1px solid var(--line);border-radius:10px;padding:7px 11px}
+  .papilite{width:12px;height:12px;border-radius:50%;background:#5c1010}
+  .papilite.w{background:#fff;box-shadow:0 0 8px #fff}
+  .papilite.r{background:var(--red);box-shadow:0 0 8px var(--red)}
+  #runchip{background:rgba(6,12,22,.7);border:1px solid var(--line);border-radius:10px;
+    padding:5px 11px;font-size:.85em;display:flex;gap:8px;align-items:center}
+  #hudrep{width:80px;height:9px;background:#22314b;border-radius:5px;overflow:hidden}
+  #hudrep i{display:block;height:100%;background:linear-gradient(90deg,#ff5b4a,#ffd24a 45%,#39d353 75%)}
+  #meters{position:absolute;left:10px;top:74px;z-index:5;display:flex;flex-direction:column;gap:5px;pointer-events:none}
+  .meter{display:flex;align-items:center;gap:7px;background:rgba(6,12,22,.7);border:1px solid var(--line);
+    border-radius:8px;padding:4px 9px;font-size:11px;letter-spacing:1px}
+  .meter .mtrack{width:110px;height:9px;background:#22314b;border-radius:5px;overflow:hidden}
+  .meter .mtrack i{display:block;height:100%}
+  #checklist{position:absolute;bottom:58px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:5;pointer-events:none;flex-wrap:wrap;justify-content:center;max-width:92%}
+  .ck{background:rgba(6,12,22,.72);border:1px solid var(--line);border-radius:8px;padding:4px 10px;
+    font-size:11.5px;letter-spacing:1px;opacity:.75}
+  .ck.done{color:var(--green);border-color:#1f5c33;opacity:1}
+  .ck.now{color:var(--amber);border-color:#7a5c10;animation:blink 1s steps(2) infinite;opacity:1}
+  .ck.bad{color:var(--red);border-color:#6a1c18;animation:blink .6s steps(2) infinite;opacity:1}
+  .pts{color:var(--green);font-family:ui-monospace,monospace;font-weight:800;float:right;margin-left:8px}
+  .dng{color:var(--red);float:right;letter-spacing:2px;margin-left:10px}
+  .ctag{display:inline-block;background:#1c2c48;border-radius:5px;padding:0 7px;font-size:10.5px;margin:3px 3px 0 0;opacity:.85}
+
+  #actionbar{position:absolute;left:0;right:0;bottom:12px;text-align:center;z-index:6;pointer-events:none}
+  #actionbar span{background:rgba(10,18,32,.88);border:1.5px solid var(--amber);color:var(--amber);
+    border-radius:10px;padding:7px 18px;font-weight:800;font-size:clamp(12px,2.2vw,16px);letter-spacing:1px}
+  #actionbar span.urgent{border-color:var(--red);color:#fff;background:rgba(120,15,10,.85);animation:blink .7s steps(2) infinite}
+  #gahint{position:absolute;right:10px;bottom:12px;z-index:6;font-size:11.5px;opacity:.75;
+    background:rgba(6,12,22,.7);border:1px solid var(--line);border-radius:8px;padding:4px 9px;pointer-events:none}
+
+  #callout{position:absolute;top:21%;left:0;right:0;text-align:center;z-index:6;
+    font-size:clamp(22px,4.6vw,40px);font-weight:900;color:var(--red);letter-spacing:3px;
+    text-shadow:0 0 22px rgba(255,59,48,.6);pointer-events:none;display:none}
+  #callout.info{color:#fff;text-shadow:0 0 18px rgba(255,255,255,.5)}
+  #ratingflash{position:absolute;top:28%;left:0;right:0;text-align:center;z-index:7;
+    font-size:clamp(30px,7vw,64px);font-weight:900;letter-spacing:3px;display:none;
+    transform:rotate(-3deg);pointer-events:none}
+
+  /* touch */
+  #touch{position:absolute;left:0;right:0;bottom:0;display:none;justify-content:space-between;
+    align-items:flex-end;padding:0 10px 44px;z-index:8}
+  .tcol{display:flex;flex-direction:column;gap:8px}
+  .tbtn{width:clamp(52px,10vw,74px);height:clamp(52px,10vw,74px);border-radius:14px;
+    background:rgba(20,34,58,.8);border:1.5px solid var(--line);color:var(--amber);
+    font-size:clamp(17px,3.4vw,26px);font-weight:800}
+  .tbtn:active{background:rgba(255,179,0,.25)}
+  .tmini{width:auto;min-width:56px;height:40px;font-size:12px;padding:0 10px;border-radius:10px}
+  #tmid{display:flex;gap:8px}
+  .tlbl{text-align:center;font-size:10px;opacity:.6;letter-spacing:1px}
+
+  #mute{position:absolute;top:8px;right:8px;z-index:20;background:rgba(6,12,22,.6);
+    color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13px}
+  .plate{background:#0a1322;border:1px solid var(--line);border-radius:10px;
+    padding:9px 13px;margin:8px 0;font-size:clamp(12px,2.2vw,14.5px);text-align:left;line-height:1.6}
+  .kbd{background:#1c2c48;border:1px solid #3a5580;border-radius:5px;padding:0 6px;
+    font-family:ui-monospace,monospace;font-size:.9em}
+  .gold{color:var(--amber)}
+  .rankup{color:var(--green);font-weight:800;margin-top:8px;animation:blink 1.2s steps(2) 4}
+
+  /* encyclopedia */
+  .encygrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:8px}
+  .ecard{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px;
+    font-size:12px;color:var(--text);text-align:left;min-height:66px}
+  .ecard.locked{opacity:.42;filter:grayscale(1)}
+  .ecard .en{font-weight:800;font-size:12.5px}
+  .ecard .ey{opacity:.6;font-size:11px}
+  .estamp{float:right;color:var(--amber);font-size:15px}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="stage">
+  <canvas id="cv" width="960" height="540"></canvas>
+
+  <div id="hud">
+    <div class="gauges mono">
+      <div class="g"><div class="lbl">SPEED</div><div class="val" id="gSpd">140</div><div class="lbl" id="gSpdT">KTS</div></div>
+      <div class="g"><div class="lbl">ALT</div><div class="val" id="gAlt">1500</div><div class="lbl">FT</div></div>
+      <div class="g"><div class="lbl">V/S</div><div class="val" id="gVs">-700</div><div class="lbl">FPM</div></div>
+      <div class="g"><div class="lbl" id="gDistH">DIST</div><div class="val" id="gDist">6.0</div><div class="lbl" id="gDistL">KM</div></div>
+      <div class="g"><div class="lbl">THR</div><div class="val" id="gThr">60%</div><div class="lbl" id="gEng">ENG OK</div></div>
+      <div class="g"><div class="lbl">FLAPS</div><div class="val" id="gFlp">1</div><div class="lbl" id="gFlpS">F · NEXT</div></div>
+      <div class="g"><div class="lbl">GEAR</div><div class="val" id="gGear">UP</div><div class="lbl">G · TOGGLE</div></div>
+    </div>
+    <div id="hudR">
+      <div id="papi">
+        <span style="font-size:.72em;opacity:.65;letter-spacing:1px;margin-right:3px">PAPI</span>
+        <div class="papilite" id="p0"></div><div class="papilite" id="p1"></div>
+        <div class="papilite" id="p2"></div><div class="papilite" id="p3"></div>
+      </div>
+      <div id="runchip" class="mono"><span id="chipLeg">LEG 1/7</span><span id="chipMult">×1.0</span>
+        <div id="hudrep"><i id="hudrepfill" style="width:100%"></i></div></div>
+    </div>
+  </div>
+  <div id="meters"></div>
+  <div id="checklist" class="mono hidden"><span class="ck" id="ckF"></span><span class="ck" id="ckG"></span><span class="ck" id="ckS"></span></div>
+  <div id="actionbar"><span id="actionTxt" class="hidden"></span></div>
+  <div id="gahint" class="hidden">R — GO AROUND (1 left)</div>
+  <div id="callout"></div>
+  <div id="ratingflash"></div>
+  <button id="mute">🔊</button>
+
+  <div id="touch">
+    <div class="tcol">
+      <button class="tbtn" data-k="KeyW">＋</button>
+      <div class="tlbl">THROTTLE</div>
+      <button class="tbtn" data-k="KeyS">－</button>
+    </div>
+    <div id="tmid">
+      <button class="tbtn tmini" data-p="KeyF">FLAPS</button>
+      <button class="tbtn tmini" data-p="KeyG">GEAR</button>
+      <button class="tbtn tmini" data-k="Space" data-p="Space">ACTION</button>
+      <button class="tbtn tmini" data-p="KeyR">GO-ARND</button>
+    </div>
+    <div class="tcol">
+      <button class="tbtn" data-k="ArrowUp">▲</button>
+      <div class="tlbl">PITCH</div>
+      <button class="tbtn" data-k="ArrowDown">▼</button>
+    </div>
+  </div>
+
+  <!-- TITLE -->
+  <div id="title" class="overlay">
+    <div class="panel">
+      <div class="sub mono" style="letter-spacing:4px;color:var(--red)">⚠ EMERGENCY FREQUENCY 121.5 ⚠</div>
+      <h1>MAYDAY!</h1>
+      <div class="sub" style="font-size:clamp(14px,2.8vw,19px);font-weight:700">EMERGENCY SHIFT · Captain Ellis</div>
+      <div class="sub">Seven flights. Everything goes wrong. Keep your wings.</div>
+      <div class="plate" id="careerPlate"></div>
+      <button class="big" id="btnStart">START SHIFT ✈</button><br>
+      <button class="ghost" id="btnEncy">📕 INCIDENT FILES</button>
+      <button class="ghost" id="btnHow">HOW TO FLY</button>
+    </div>
+  </div>
+
+  <!-- HOW TO -->
+  <div id="howto" class="overlay hidden">
+    <div class="panel">
+      <h2>FLIGHT MANUAL</h2>
+      <div class="plate">
+        <span class="kbd">▲</span>/<span class="kbd">▼</span> pitch · <span class="kbd">W</span>/<span class="kbd">S</span> throttle · <span class="kbd">F</span> next flap stage · <span class="kbd">G</span> gear · <span class="kbd">SPACE</span> emergency action · <span class="kbd">R</span> go around (once per flight, needs engines)<br><br>
+        <b>Flaps</b> let you fly slower — but extend them too fast and they <b>jam</b>. <b>Gear down before 200 ft</b> or the ground alarm screams at you.<br>
+        <b>Every emergency has its own survival move</b> — the same move the real crew used. Watch the amber prompt at the bottom of the screen.<br>
+        <b>Reputation</b> is your lifebar. Butter landings earn it back; hard landings, overruns and crashes drain it. Hit zero → you're grounded and the shift ends.<br>
+        After each landing: <b>choose your next route</b> (risky routes score bigger) and <b>draft one upgrade</b>. Flight 7 is a <b class="gold">LEGENDARY</b> — a famous save with everything failing at once.
+      </div>
+      <button class="big" id="btnHowBack">GOT IT</button>
+    </div>
+  </div>
+
+  <!-- HANGAR -->
+  <div id="hangar" class="overlay hidden">
+    <div class="panel wide">
+      <h2>THE HANGAR — PICK YOUR SHIP</h2>
+      <div class="sub">Higher rank unlocks bigger metal. Bigger metal = more souls = more score... and more to lose.</div>
+      <div class="cardrow" id="hangarRow"></div>
+      <button class="ghost" id="btnHangarBack">Back</button>
+    </div>
+  </div>
+
+  <!-- ROUTE MAP -->
+  <div id="route" class="overlay hidden">
+    <div class="panel wide">
+      <h2 id="routeTitle">CHOOSE YOUR NEXT LEG</h2>
+      <div class="sub" id="routeSub"></div>
+      <div class="cardrow" id="routeRow"></div>
+    </div>
+  </div>
+
+  <!-- UPGRADE DRAFT -->
+  <div id="draft" class="overlay hidden">
+    <div class="panel wide">
+      <h2>UPGRADE DRAFT — PICK ONE</h2>
+      <div class="sub">The company owes you a favor after that one.</div>
+      <div class="cardrow" id="draftRow"></div>
+      <button class="ghost" id="btnSkipDraft">Skip (+150 score)</button>
+    </div>
+  </div>
+
+  <!-- DECISION -->
+  <div id="decision" class="overlay hidden">
+    <div class="panel">
+      <div class="mayday-band">⚠ MAYDAY · MAYDAY · MAYDAY ⚠</div>
+      <div class="sub mono" id="decRep"></div>
+      <h2 id="emName"></h2>
+      <div class="em-desc" id="emDesc"></div>
+      <div class="based" id="emBased"></div>
+      <div id="timerbar"><div id="timerfill"></div></div>
+      <div class="sub mono" style="color:var(--red)" id="timerTxt"></div>
+      <div id="choices"></div>
+    </div>
+  </div>
+
+  <!-- LEG DEBRIEF -->
+  <div id="debrief" class="overlay hidden">
+    <div class="panel">
+      <div class="stamp" id="dbStamp">BUTTER!</div>
+      <div class="sub" id="dbOutcome"></div>
+      <div class="report" id="dbReport"></div>
+      <div class="repbarrow"><span>BOARD REVIEW</span><div class="repbar"><i id="dbRepFill"></i></div><b class="mono" id="dbRepNum"></b></div>
+      <div id="dbRepNotes" style="font-size:12px;opacity:.85;text-align:left;margin:2px 0 4px"></div>
+      <div style="margin-top:6px" id="dbScore"></div>
+      <div class="rankup hidden" id="dbRankup"></div>
+      <button class="big" id="btnContinue">CONTINUE ✈</button>
+    </div>
+  </div>
+
+  <!-- RUN OVER / VICTORY -->
+  <div id="runover" class="overlay hidden">
+    <div class="panel">
+      <div class="stamp" id="roStamp"></div>
+      <div class="sub" id="roText"></div>
+      <div class="report" id="roReport"></div>
+      <button class="big" id="btnNewRun">NEW SHIFT ✈</button>
+      <button class="ghost" id="btnRoMenu">Back to menu</button>
+    </div>
+  </div>
+
+  <!-- ENCYCLOPEDIA -->
+  <div id="ency" class="overlay hidden">
+    <div class="panel wide">
+      <h2>📕 INCIDENT FILES</h2>
+      <div class="sub">Survive an emergency to unlock its file. Butter it for the <span class="gold">★ gold stamp</span>.</div>
+      <div class="encygrid" id="encyGrid"></div>
+      <div class="plate hidden" id="encyDetail"></div>
+      <button class="ghost" id="btnEncyBack">Back</button>
+    </div>
+  </div>
+</div></div>
+
+<script>
+"use strict";
+/* ============================== AIRCRAFT ============================== */
+const AIRCRAFT = [
+  {name:"Boeing 737-800", code:"B738", pax:172, appSpd:140, stall:112, size:1.00, color:"#3d7fc4", eng:1, brakes:1.0, handling:1.0, glide:1.0},
+  {name:"Airbus A320neo", code:"A20N", pax:186, appSpd:136, stall:108, size:1.00, color:"#2fa88f", eng:1, brakes:1.0, handling:1.1, glide:1.0},
+  {name:"Boeing 757-200", code:"B752", pax:200, appSpd:138, stall:110, size:1.06, color:"#8a6fd1", eng:1, brakes:1.1, handling:1.0, glide:0.95},
+  {name:"Boeing 787-9",   code:"B789", pax:290, appSpd:144, stall:114, size:1.15, color:"#4aa3d8", eng:1, brakes:1.0, handling:0.95, glide:1.25},
+  {name:"Boeing 747-400", code:"B744", pax:416, appSpd:150, stall:119, size:1.32, color:"#c96a4a", eng:2, brakes:0.85, handling:0.8, glide:0.9},
+  {name:"Airbus A380",    code:"A388", pax:520, appSpd:145, stall:115, size:1.42, color:"#d1a03a", eng:2, brakes:0.8, handling:0.7, glide:1.0},
+];
+const RANKS = [
+  {xp:0,t:"Trainee First Officer"},{xp:1500,t:"First Officer"},{xp:4000,t:"Senior First Officer"},
+  {xp:8000,t:"Captain"},{xp:15000,t:"Senior Captain"},{xp:25000,t:"Fleet Captain"},{xp:40000,t:"Legend of the Skies"},
+];
+const DESTS = ["Charlotte","Chicago","Denver","Seattle","Halifax","Reykjavik","Anchorage","Lima","Osaka","Perth","Nairobi","Tromsø","Kathmandu","Ushuaia","Honolulu","Gander","Shannon","Fairbanks"];
+
+const FLAPS = {maxSpd:[9999,190,170,150], drag:[0,0.3,0.65,1.05]};
+
+/* ============================== EMERGENCIES ============================== */
+/* mechs: glide, ditch, slip, fire, crank, belly, phugoid, o2, relight, shafts, corridor, dark */
+const EMERGENCIES = [
+  { id:"birds", diff:2, name:"DUAL ENGINE FAILURE — BIRD STRIKE",
+    hint:"Tower reports huge flocks of geese near the field...",
+    desc:"BANG! BANG! A flock of geese goes straight into BOTH engines. Burning-feather smell, then silence. You're a glider now, Captain.",
+    based:"Inspired by US Airways Flight 1549 — the “Miracle on the Hudson” (2009)",
+    choices:[
+      {t:"Glide back to the airport", d:"It's behind you. The turn costs altitude. One shot.",
+       mods:{power:0, alt:1300, dist:6400}, mechs:["glide"], bonus:150, risk:2, tags:["no engines","real runway"]},
+      {t:"Land on the river — gear up", d:"Long, flat, dead ahead. Nobody's crazy enough... except one captain.",
+       mods:{power:0, alt:1150, dist:5200, water:true, rwyLen:4200}, mechs:["glide","ditch"], bonus:280, risk:3, tags:["water landing","ditch switch","extra-soft touch needed"]},
+      {t:"Glide toward the field and try restarts", d:"Windmill the engines and pray one relights on the way down.",
+       mods:{power:0, alt:1250, dist:6800, relightPower:0.6}, mechs:["glide","relight"], bonus:220, risk:2, tags:["restart gamble","need 150+ kts"]},
+    ]},
+  { id:"gimli", diff:3, name:"FUEL EXHAUSTION — TANKS EMPTY",
+    hint:"The fuel numbers on the paperwork look... odd.",
+    desc:"A unit mix-up on the ground: you left with HALF the fuel. Both engines flame out at once. You're high, the good spots are close, and you'll need the glider pilot's secret weapon: the SIDESLIP.",
+    based:"Inspired by Air Canada Flight 143 — the “Gimli Glider” (1983)",
+    choices:[
+      {t:"Glide to the old airstrip", d:"Close but SHORT — you'll arrive way too high. Slip it off (hold SPACE).",
+       mods:{power:0, alt:1750, dist:5600, rwyLen:1700}, mechs:["glide","slip"], bonus:280, risk:3, tags:["RWY only 1700 m","arrive high","sideslip"]},
+      {t:"Stretch to the big airport", d:"A long runway, a long glide. Still too high when you get there.",
+       mods:{power:0, alt:2050, dist:8800, rwyLen:3200}, mechs:["glide","slip"], bonus:170, risk:2, tags:["RWY 3200 m","long dead-stick glide"]},
+    ]},
+  { id:"fire", diff:2, name:"ENGINE FIRE — NUMBER 2",
+    hint:"There's a faint smell of smoke in the galley...",
+    desc:"The fire bell won't stop. Flames streak past the windows and the fire is SPREADING — the longer you fly, the worse the plane handles. One extinguisher bottle. Wait for it to ARM, then use it well.",
+    based:"Inspired by the engine-fire emergencies every airline crew drills for",
+    choices:[
+      {t:"Land immediately at the near field", d:"Short flight, short runway prep. Beat the fire.",
+       mods:{power:0.55, dist:5600}, mechs:["fire"], bonus:200, risk:1, tags:["one engine","fire ~90 s","short flight"]},
+      {t:"Push to the big airport", d:"Better runway... but the fire gets two more minutes to eat your plane.",
+       mods:{power:0.8, dist:8400}, mechs:["fire"], bonus:320, risk:3, tags:["fire +2 min","controls degrade","engine may burn out"]},
+    ]},
+  { id:"gear", diff:2, name:"LANDING GEAR JAMMED",
+    hint:"Maintenance was 'pretty sure' they fixed that gear light...",
+    desc:"Three red lights — the wheels are stuck INSIDE the plane. The tower flies you past: gear doors shut tight. There's a hand crank in the floor... or there's the belly.",
+    based:"Inspired by LOT Polish Airlines Flight 016's gear-up landing in Warsaw (2011)",
+    choices:[
+      {t:"Hand-crank the gear down", d:"MASH SPACE to crank — 25 turns before 400 ft, or you belly in without foam.",
+       mods:{power:0.8, dist:8000}, mechs:["crank"], bonus:220, risk:1, tags:["25 cranks","normal landing if done"]},
+      {t:"Belly landing on foamed runway", d:"Touch feather-soft, then HOLD THE NOSE UP as you slide. Sparks guaranteed.",
+       mods:{dist:6200}, mechs:["belly"], bonus:280, risk:3, tags:["no wheels","extra-soft touch","nose-hold slide"]},
+    ]},
+  { id:"hyd", diff:3, name:"TOTAL HYDRAULIC FAILURE",
+    hint:"That #2 engine has been making a strange whine all week...",
+    desc:"A bang from the tail and all three hydraulic lines bleed to zero. The controls are DEAD. There is exactly one way to fly this plane now: ENGINE POWER. Power up, the nose rises. Power back, it drops. The plane will porpoise — ride it.",
+    based:"Inspired by United Airlines Flight 232 at Sioux City (1989)",
+    choices:[
+      {t:"Thrust-steer to the near runway", d:"Throttle is your only control. W/S is your new up/down.",
+       mods:{power:0.85, dist:7200, rwyLen:3000}, mechs:["phugoid"], bonus:320, risk:3, tags:["NO pitch control","plane porpoises","RWY 3000 m"]},
+      {t:"Aim for the giant military strip", d:"Farther, but twice as wide and half a km longer.",
+       mods:{power:0.85, dist:8800, rwyLen:3800}, mechs:["phugoid"], bonus:230, risk:2, tags:["NO pitch control","RWY 3800 m","more time to learn it"]},
+    ]},
+  { id:"depress", diff:2, name:"RAPID DEPRESSURIZATION",
+    hint:"The cabin pressure gauge has been twitchy since takeoff...",
+    desc:"BOOM — a seal blows and the cabin fogs instantly. Masks drop. The passenger oxygen is DRAINING — get below the thick air line before it runs out, but dive too fast and you'll OVERSPEED the airframe. SPACE holds the speed brakes.",
+    based:"Inspired by explosive-decompression emergencies like Aloha Airlines 243 (1988)",
+    choices:[
+      {t:"Emergency dive to the near field", d:"Steep, loud, fast. Speed brakes are your best friend.",
+       mods:{alt:2200, dist:6800, o2:75}, mechs:["o2"], bonus:230, risk:2, tags:["steep dive","overspeed risk","O₂ 75 s"]},
+      {t:"Gentler descent to the far field", d:"Smoother ride — but the oxygen clock doesn't care.",
+       mods:{alt:1600, dist:8000, o2:60}, mechs:["o2"], bonus:150, risk:2, tags:["easier flying","O₂ only 60 s"]},
+    ]},
+  { id:"ash", diff:3, name:"VOLCANIC ASH — ALL ENGINES OUT",
+    hint:"NOTAM: a volcano is 'mildly active' along tonight's route...",
+    desc:"St. Elmo's fire dances on the glass, the cabin smells of sulfur — and one by one ALL engines flame out. Worse: the ash has SANDBLASTED the windshield. You can barely see. Glide down into clean air and mash the restart.",
+    based:"Inspired by British Airways Flight 9 — the “Jakarta incident” (1982)",
+    choices:[
+      {t:"Glide low and attempt relights", d:"Below the ash the engines might catch. Keep speed up to windmill them.",
+       mods:{power:0, alt:1500, dist:7400, relightPower:0.7}, mechs:["glide","relight","dark"], bonus:280, risk:2, tags:["restart gamble","frosted windshield","night"]},
+      {t:"Pure glide to the runway", d:"No restart gambles. Save every foot of altitude.",
+       mods:{power:0, alt:1800, dist:6400}, mechs:["glide","dark"], bonus:190, risk:3, tags:["dead-stick only","no second chances","night"]},
+    ]},
+  { id:"shear", diff:2, name:"SEVERE WINDSHEAR ON APPROACH",
+    hint:"A wall of thunderstorms is parked over the destination...",
+    desc:"A monster storm squats over the airport. You can SEE the rain shafts — each one is a column of crashing air that will slam you at the ground. Thread between them... or ride one out.",
+    based:"Inspired by the 1980s windshear accidents that gave every airport wind-alert radar",
+    choices:[
+      {t:"Divert to the field at the storm's edge", d:"Fewer shafts, weaker shafts, longer flight.",
+       mods:{dist:8400, shaftStr:0.6}, mechs:["shafts"], bonus:160, risk:1, tags:["weak downdrafts","longer approach"]},
+      {t:"Land straight through the storm", d:"Maximum shafts. Maximum glory. Your go-around may be needed.",
+       mods:{dist:5800, shaftStr:1.0}, mechs:["shafts"], bonus:300, risk:3, tags:["3 strong downdrafts","short approach","turbulence"]},
+    ]},
+  { id:"glass", diff:1, name:"WINDSHIELD CRACKING APART",
+    hint:"The windshield was replaced last night — in a hurry...",
+    desc:"CRACK! A spiderweb races across the windshield. Every knot of speed pushes on the glass — and the cracks are SPREADING, so your speed limit keeps dropping. Fly slow. Flaps are life.",
+    based:"Inspired by British Airways Flight 5390's blown windscreen (1990)",
+    choices:[
+      {t:"Slow down and land at the near field", d:"Get below the glass's limit and keep it there.",
+       mods:{dist:6200, ceilPad:45}, mechs:["corridor"], bonus:200, risk:1, tags:["roomy speed limit","short flight"]},
+      {t:"Race the cracks to the big airport", d:"Farther to fly, tighter limit. A gambler's line.",
+       mods:{dist:8000, ceilPad:32}, mechs:["corridor"], bonus:300, risk:3, tags:["tight speed limit","limit keeps shrinking","long flight"]},
+    ]},
+];
+const LEGENDARIES = [
+  { id:"lg_midnight", diff:4, name:"LEGENDARY: THE MIDNIGHT GLIDER",
+    hint:"Final leg. A moonless night. The fuel gauge is lying to you.",
+    desc:"Total fuel exhaustion at night over the mountains. The only runway in reach is a short, dark strip lit by car headlights. You will arrive high. You will slip it off. You will do it blind.",
+    based:"A legend woven from the Gimli Glider and every night emergency ever flown",
+    choices:[{t:"Fly it. There is no other option.", d:"Glide + sideslip + darkness. Show them why you're the captain.",
+      mods:{power:0, alt:1900, dist:6800, rwyLen:1800}, mechs:["glide","slip","dark"], bonus:550, risk:3, tags:["dead-stick","RWY 1800 m","night","sideslip"]}]},
+  { id:"lg_firestorm", diff:4, name:"LEGENDARY: THE FIRESTORM",
+    hint:"Final leg. Smoke in engine two — and that's a thunderstorm ahead.",
+    desc:"An engine fire you cannot fully contain, and the only airport in range sits under a wall of storm cells. The fire spreads while the shafts slam you. Land before the plane runs out of plane.",
+    based:"A legend for crews who trained for one emergency and got two",
+    choices:[{t:"Take her through the storm.", d:"Fire timer + windshear shafts. Bottle armed. Eyes up.",
+      mods:{power:0.6, dist:7000, shaftStr:0.85}, mechs:["fire","shafts"], bonus:550, risk:3, tags:["fire timer","downdrafts","one engine"]}]},
+  { id:"lg_ashes", diff:4, name:"LEGENDARY: SKY OF ASHES",
+    hint:"Final leg. The horizon is glowing, and it isn't the sunrise.",
+    desc:"You flew into the ash plume at night. All engines dead, windshield sandblasted to frost, the world outside a gray smear. Glide down, relight what you can, and land a plane you cannot see out of.",
+    based:"A legend built from British Airways 9's impossible night over Jakarta",
+    choices:[{t:"Speedbird would be proud. Fly.", d:"Glide + relights + near-zero visibility.",
+      mods:{power:0, alt:1850, dist:7600, relightPower:0.7, fog:true}, mechs:["glide","relight","dark"], bonus:550, risk:3, tags:["dead-stick","frosted glass","fog","night"]}]},
+];
+
+/* ============================== ENCYCLOPEDIA ============================== */
+const ENCY = {
+  birds:{y:2009, ac:"Airbus A320", n:"Miracle on the Hudson",
+    s:"US Airways 1549 hit a flock of geese at 2,800 ft over New York and lost both engines. Capt. Sullenberger and FO Skiles glided down and ditched in the Hudson River. All 155 aboard were rescued from the wings by ferries.",
+    m:"The real move: decide FAST, gear up, ditching switch on, wings perfectly level at touchdown."},
+  gimli:{y:1983, ac:"Boeing 767", n:"The Gimli Glider",
+    s:"Air Canada 143 ran out of fuel at 41,000 ft after a pounds/kilograms mix-up. The captain — a glider pilot — dead-sticked it to a closed airstrip at Gimli that was hosting a family race day. All 69 aboard walked away.",
+    m:"The real move: a full SIDESLIP in a 767 — dumping altitude without gaining speed. Nobody trains that. He just did it."},
+  fire:{y:0, ac:"Every airliner", n:"Engine Fire Drill",
+    s:"Engine fires are the emergency crews rehearse most. Modern engines have two extinguisher bottles and a fire handle that cuts fuel, hydraulics and air in one pull. Crews aim to be on the ground fast — fire never gets patient.",
+    m:"The real move: fly the plane first, run the checklist second, land third. In that order, always."},
+  gear:{y:2011, ac:"Boeing 767", n:"The Warsaw Belly Landing",
+    s:"LOT 016 from Newark could not extend any landing gear. Capt. Wrona circled to burn fuel while Warsaw foamed the runway, then slid 2,500 ft on the belly in a shower of sparks. All 231 aboard were unhurt.",
+    m:"The real move: touch at the lowest possible sink rate and hold the nose off the concrete as long as physics allows."},
+  hyd:{y:1989, ac:"McDonnell Douglas DC-10", n:"The Sioux City Save",
+    s:"United 232's tail engine exploded and took out all three hydraulic systems — a failure considered impossible. With zero flight controls, the crew steered to Sioux City using engine thrust alone. Their flying saved 184 people, and pilots still study every second of it.",
+    m:"The real move: differential throttle as a control stick, and total crew teamwork — even an off-duty instructor knelt between the seats to work the levers."},
+  depress:{y:1988, ac:"Boeing 737", n:"The Convertible 737",
+    s:"Aloha 243's roof tore open at 24,000 ft over Hawaii — an 18-foot section of cabin simply gone. The crew dove to thick air and landed on Maui with the plane open to the sky. It became the case study that changed how the world inspects aging aircraft.",
+    m:"The real move: masks on, emergency descent NOW, and never exceed the speed the broken airframe can take."},
+  ash:{y:1982, ac:"Boeing 747", n:"The Jakarta Incident",
+    s:"British Airways 9 flew into an invisible volcanic ash cloud at night. All four engines flamed out, the windshield sandblasted opaque. After a 13-minute glide the engines relit in clean air, and the crew landed at Jakarta looking through a 2-inch clear strip of glass.",
+    m:"The real move — and the calmest announcement in history: “Ladies and gentlemen... all four engines have stopped. We are doing our damnedest to get them going again.”"},
+  shear:{y:1985, ac:"Lockheed L-1011", n:"The Windshear Wars",
+    s:"In the 1980s, invisible downdrafts called microbursts caught several airliners on final approach. The lessons were paid for dearly — and produced onboard windshear alarms and airport Doppler radar that now warn every flight, every day.",
+    m:"The real move: full power, nose up, GO AROUND. No landing is worth flying into a microburst."},
+  glass:{y:1990, ac:"BAC One-Eleven", n:"The Captain in the Window",
+    s:"BA 5390's windscreen blew out at 17,300 ft — installed with the wrong bolts. The captain was sucked halfway out; a flight attendant held his legs for 20 minutes while the first officer landed at Southampton. Everyone survived, including the captain, who flew again.",
+    m:"The real move: slow down, descend, and fly the plane no matter what is happening two feet to your left."},
+  lg_midnight:{y:0, ac:"Legend", n:"The Midnight Glider",
+    s:"A shift-ending legend: fuel gone, night black, runway short. Every glide you flew, every slip you learned — this is where it was all pointing.", m:"Your move now, Captain."},
+  lg_firestorm:{y:0, ac:"Legend", n:"The Firestorm",
+    s:"A shift-ending legend: fire aboard and a storm below. Two emergencies, one landing, zero excuses.", m:"Your move now, Captain."},
+  lg_ashes:{y:0, ac:"Legend", n:"Sky of Ashes",
+    s:"A shift-ending legend: engines dead, glass frosted, night everywhere. Fly by numbers, land by nerve.", m:"Your move now, Captain."},
+};
+
+/* ============================== UPGRADES ============================== */
+const UPGRADES = [
+  {id:"brakes",   icon:"🛑", n:"Carbon Brakes",     d:"Stop 45% harder on the rollout."},
+  {id:"gearplus", icon:"🛞", n:"Reinforced Gear",   d:"Forgiving touchdowns: safe-landing window +30%."},
+  {id:"acefo",    icon:"🧑‍✈️", n:"Ace First Officer", d:"+8s on MAYDAY decisions, and hesitating is never punished."},
+  {id:"radar",    icon:"📡", n:"Weather Radar",     d:"Downdraft shafts get warning outlines. Gusts announced early."},
+  {id:"winglets", icon:"🪽", n:"Glide Winglets",    d:"Sink 20% slower when the engines are dead."},
+  {id:"bottles",  icon:"🧯", n:"Extra Fire Bottles",d:"Two extinguisher shots, and fires spread 30% slower."},
+  {id:"autothr",  icon:"🎚️", n:"Autothrottle",      d:"Press A in flight: speed holds itself (needs engines)."},
+  {id:"reversers",icon:"🔄", n:"Thrust Reversers",  d:"Powerful reverse thrust on landing (needs engines)."},
+  {id:"crew",     icon:"🫖", n:"Calm Cabin Crew",   d:"Reputation losses halved. Tea served during emergencies."},
+  {id:"miracle",  icon:"🍀", n:"Miracle Charm",     d:"Once per shift, survive the review that should have grounded you."},
+  {id:"rat",      icon:"🌀", n:"RAT Turbine",       d:"Hydraulic failures keep 40% of pitch control."},
+  {id:"o2plus",   icon:"💨", n:"Extra O₂ Bottles",  d:"+40 seconds of passenger oxygen."},
+  {id:"simtime",  icon:"🕹️", n:"Simulator Hours",   d:"The V/S gauge glows with your live landing grade."},
+  {id:"fuelplus", icon:"⛽", n:"Reserve Fuel",      d:"Go-arounds cost no score."},
+];
+
+/* ============================== SAVE ============================== */
+let save = {xp:0, flights:0, butters:0, best:0, souls:0, runsWon:0, ency:{}};
+try{
+  const s = JSON.parse(localStorage.getItem("mayday_ellis_v2"));
+  if(s && typeof s.xp==="number") save = Object.assign(save,s);
+  else{ const o = JSON.parse(localStorage.getItem("mayday_ellis")); if(o&&o.xp) {save.xp=o.xp; save.flights=o.flights||0; save.butters=o.butters||0; save.souls=o.souls||0;} }
+}catch(e){}
+function persist(){ try{ localStorage.setItem("mayday_ellis_v2", JSON.stringify(save)); }catch(e){} }
+function rankIdx(){ let i=0; for(let r=0;r<RANKS.length;r++) if(save.xp>=RANKS[r].xp) i=r; return i; }
+function unlockedCount(){ return Math.min(rankIdx()+1, AIRCRAFT.length); }
+
+/* ============================== AUDIO ============================== */
+let AC=null, muted=false;
+function audio(){ if(!AC){ try{ AC=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } if(AC&&AC.state==="suspended") AC.resume(); return AC; }
+function beep(freq,dur,type="square",vol=0.08,when=0){
+  const a=audio(); if(!a||muted) return;
+  const o=a.createOscillator(), g=a.createGain();
+  o.type=type; o.frequency.value=freq;
+  g.gain.setValueAtTime(vol,a.currentTime+when);
+  g.gain.exponentialRampToValueAtTime(0.0001,a.currentTime+when+dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(a.currentTime+when); o.stop(a.currentTime+when+dur+0.02);
+}
+const sndAlarm=()=>{for(let i=0;i<6;i++){beep(880,0.14,"square",0.09,i*0.3);beep(620,0.14,"square",0.09,i*0.3+0.15);}};
+const sndChime=()=>{beep(880,0.25,"sine",0.07);beep(1320,0.35,"sine",0.06,0.18);};
+const sndClick=()=>beep(300,0.05,"square",0.05);
+const sndClunk=()=>beep(140,0.15,"triangle",0.12);
+const sndThud=h=>beep(h?70:110,h?0.5:0.25,"triangle",h?0.22:0.12);
+const sndButter=()=>[523,659,784,1047].forEach((f,i)=>beep(f,0.3,"sine",0.09,i*0.11));
+const sndCrash=()=>{beep(60,1.2,"sawtooth",0.2);beep(45,1.4,"triangle",0.18,0.1);};
+
+/* ============================== INPUT ============================== */
+const keys={};
+addEventListener("keydown",e=>{
+  if(["ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
+  if(!e.repeat) pressKey(e.code);
+  keys[e.code]=true;
+});
+addEventListener("keyup",e=>{ keys[e.code]=false; });
+document.querySelectorAll(".tbtn").forEach(b=>{
+  const k=b.dataset.k, p=b.dataset.p;
+  b.addEventListener("pointerdown",e=>{e.preventDefault(); if(k)keys[k]=true; if(p)pressKey(p);});
+  const up=e=>{e.preventDefault(); if(k)keys[k]=false;};
+  b.addEventListener("pointerup",up); b.addEventListener("pointerleave",up); b.addEventListener("pointercancel",up);
+});
+const isTouch=matchMedia("(pointer:coarse)").matches;
+
+/* ============================== DOM ============================== */
+const $=id=>document.getElementById(id);
+const screens=["title","howto","hangar","route","draft","decision","debrief","runover","ency"];
+function show(id){ screens.forEach(s=>$(s).classList.toggle("hidden", s!==id)); }
+$("mute").onclick=()=>{ muted=!muted; $("mute").textContent=muted?"🔇":"🔊"; };
+
+/* ============================== GAME STATE ============================== */
+const cv=$("cv"), ctx=cv.getContext("2d");
+const W=cv.width, H=cv.height;
+let state="title";   // title|menus|cruise|decision|landing
+let run=null, flight=null;
+let shake=0, flash=0, tPrev=performance.now();
+let clouds=[], particles=[], confetti=[];
+for(let i=0;i<10;i++) clouds.push({x:Math.random()*W,y:30+Math.random()*260,s:.5+Math.random()*1.2,w:60+Math.random()*120});
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick1=a=>a[Math.floor(Math.random()*a.length)];
+
+function newRun(ac){
+  run={ac, leg:1, rep:100, score:0, upgrades:{}, miracleUsed:false, over:false};
+}
+function has(u){ return run && !!run.upgrades[u]; }
+
+/* ============================== TITLE / MENUS ============================== */
+function refreshCareer(){
+  const r=rankIdx(), next=RANKS[r+1];
+  const encyN=Object.keys(save.ency).length, encyT=EMERGENCIES.length+LEGENDARIES.length;
+  $("careerPlate").innerHTML=
+    `<b class="gold">CAPTAIN ELLIS</b> · ${RANKS[r].t}<br>`+
+    `XP <b class="mono">${save.xp}</b>${next?` <span style="opacity:.6">(next rank at ${next.xp})</span>`:" · MAX RANK"}<br>`+
+    `Shifts won <b>${save.runsWon}</b> · Best shift <b>${save.best}</b> · Butters 🧈 <b>${save.butters}</b> · Souls saved <b>${save.souls}</b><br>`+
+    `Incident files <b>${encyN}/${encyT}</b> · Fleet: ${AIRCRAFT.slice(0,unlockedCount()).map(a=>`<span class="tag">${a.code}</span>`).join("")}`+
+    (unlockedCount()<AIRCRAFT.length?` <span class="tag" style="opacity:.45">🔒 ${AIRCRAFT[unlockedCount()].code}</span>`:"");
+}
+$("btnStart").onclick=()=>{ audio(); sndClick(); openHangar(); };
+$("btnHow").onclick=()=>{ sndClick(); show("howto"); };
+$("btnHowBack").onclick=()=>{ sndClick(); show("title"); };
+$("btnEncy").onclick=()=>{ sndClick(); openEncy(); };
+$("btnEncyBack").onclick=()=>{ sndClick(); show("title"); refreshCareer(); };
+$("btnHangarBack").onclick=()=>{ sndClick(); show("title"); };
+$("btnNewRun").onclick=()=>{ sndClick(); openHangar(); };
+$("btnRoMenu").onclick=()=>{ sndClick(); refreshCareer(); show("title"); };
+
+function openHangar(){
+  const row=$("hangarRow"); row.innerHTML="";
+  AIRCRAFT.forEach((a,i)=>{
+    const locked=i>=unlockedCount();
+    const b=document.createElement("button");
+    b.className="card"; if(locked) b.style.opacity=.4;
+    const bar=(v)=>`<div class="statbar"><i style="width:${Math.min(100,v*62)}%"></i></div>`;
+    b.innerHTML=`<div class="cname">${locked?"🔒 ":""}${a.name}</div>
+      <div class="cdesc">${a.pax} souls · ${a.eng===2?"4":"2"} engines</div>
+      <div style="font-size:10.5px;opacity:.7">BRAKES</div>${bar(a.brakes)}
+      <div style="font-size:10.5px;opacity:.7">HANDLING</div>${bar(a.handling)}
+      <div style="font-size:10.5px;opacity:.7">GLIDE</div>${bar(a.glide)}`;
+    b.onclick=()=>{ if(locked){ beep(180,0.2); return; } sndClick(); newRun(a); openRoutes(); };
+    row.appendChild(b);
+  });
+  show("hangar");
+}
+
+/* ---------- route map ---------- */
+function genRouteCard(riskTier){ // 0 calm 1 risky 2 wild
+  const leg=run.leg;
+  let pool;
+  if(riskTier===0) pool=EMERGENCIES.filter(e=>e.diff<=2);
+  else if(riskTier===1) pool=EMERGENCIES.filter(e=>e.diff===2 || (leg>=3 && e.diff===3));
+  else pool=EMERGENCIES.filter(e=>e.diff===3);
+  if(!pool.length) pool=EMERGENCIES;
+  const em=pick1(pool);
+  const mods={night:false,fog:false,short:false,heavy:false};
+  let extra=0;
+  const addMod=()=>{ const m=pick1(["night","fog","short","heavy"]); if(!mods[m]){mods[m]=true; extra++;} };
+  if(riskTier===1 && leg>=3 && Math.random()<0.6) addMod();
+  if(riskTier===2){ addMod(); if(leg>=4 && Math.random()<0.7) addMod(); }
+  const risk=riskTier + (extra>1?0.5:0);
+  const mult=+(1 + 0.35*riskTier + 0.15*extra).toFixed(2);
+  return {em, mods, mult, riskTier, dest:pick1(DESTS)};
+}
+function openRoutes(){
+  const leg=run.leg;
+  $("routeTitle").textContent = leg===7? "FINAL LEG — A LEGEND AWAITS" : `CHOOSE LEG ${leg} OF 7`;
+  $("routeSub").innerHTML=`Reputation <b class="mono">${run.rep}%</b> · Shift score <b class="mono">${run.score}</b> · ${run.ac.name}`;
+  const row=$("routeRow"); row.innerHTML="";
+  let cards;
+  if(leg===7){
+    cards = pick2(LEGENDARIES).map(lg=>({legendary:lg, mult:2.5, dest:"???"}));
+  } else {
+    const tiers = leg===1? [0,0,1] : leg<=3? [0,1,2] : [0,1,2];
+    cards = tiers.map(t=>genRouteCard(t));
+  }
+  cards.forEach(c=>{
+    const b=document.createElement("button");
+    b.className="card";
+    if(c.legendary){
+      b.innerHTML=`<div class="cname">⭐ ${c.legendary.name.replace("LEGENDARY: ","")}</div>
+        <span class="risk r3">LEGENDARY ×2.5</span>
+        <div class="cdesc">${c.legendary.hint}</div>`;
+      b.onclick=()=>{ sndClick(); startLeg({em:c.legendary, mods:{}, mult:2.5, dest:"the history books"}); };
+    } else {
+      const rl=["r0","r1","r2"][c.riskTier], rn=["CALM HOP","RISKY","WILD"][c.riskTier];
+      const tags=[c.mods.night?'<span class="tag">🌙 NIGHT</span>':"",c.mods.fog?'<span class="tag">🌫 FOG</span>':"",
+        c.mods.short?'<span class="tag">📏 SHORT RWY</span>':"",c.mods.heavy?'<span class="tag">👥 FULL FLIGHT</span>':""].join("");
+      b.innerHTML=`<div class="cname">→ ${c.dest}</div>
+        <span class="risk ${rl}">${rn} ×${c.mult}</span>
+        <div class="cdesc">${c.em.hint}</div><div>${tags}</div>`;
+      b.onclick=()=>{ sndClick(); startLeg(c); };
+    }
+    row.appendChild(b);
+  });
+  show("route");
+}
+function pick2(arr){ const a=[...arr]; const out=[]; while(out.length<2&&a.length) out.push(a.splice(Math.floor(Math.random()*a.length),1)[0]); return out; }
+
+/* ---------- upgrade draft ---------- */
+function openDraft(){
+  const avail=UPGRADES.filter(u=>!run.upgrades[u.id]);
+  const picks=[]; const a=[...avail];
+  while(picks.length<3 && a.length) picks.push(a.splice(Math.floor(Math.random()*a.length),1)[0]);
+  const row=$("draftRow"); row.innerHTML="";
+  picks.forEach(u=>{
+    const b=document.createElement("button"); b.className="card";
+    b.innerHTML=`<div class="cicon">${u.icon}</div><div class="cname">${u.n}</div><div class="cdesc">${u.d}</div>`;
+    b.onclick=()=>{ sndChime(); run.upgrades[u.id]=true; openRoutes(); };
+    row.appendChild(b);
+  });
+  show("draft");
+}
+$("btnSkipDraft").onclick=()=>{ sndClick(); run.score+=150; openRoutes(); };
+
+/* ============================== LEG START ============================== */
+function startLeg(card){
+  const em = card.legendary || card.em;
+  flight={
+    em, card, ac:run.ac, choice:null, hesitated:false,
+    pax: run.ac.pax - Math.floor(Math.random()*20) + (card.mods&&card.mods.heavy?20:0),
+    phase:"cruise", cruiseT:0, cruiseDur:2.5+Math.random()*2, alarmT:0,
+    dark: !!(card.mods&&card.mods.night), fog: !!(card.mods&&card.mods.fog),
+    mult: card.mult||1,
+  };
+  show(null); screens.forEach(s=>$(s).classList.add("hidden"));
+  state="cruise";
+}
+
+/* ---------- decision ---------- */
+let decTimer=0, decMax=20, decInterval=null;
+function startDecision(){
+  const em=flight.em;
+  decMax = 20 + (has("acefo")?8:0);
+  $("emName").textContent=em.name;
+  $("emDesc").textContent=em.desc;
+  $("emBased").textContent=em.based;
+  $("decRep").innerHTML=`REPUTATION <b style="color:${run.rep>60?"var(--green)":run.rep>30?"var(--amber)":"var(--red)"}">${run.rep}%</b>`+
+    (run.rep<=40?' — <span style="color:var(--red)">don\'t bet what you can\'t lose</span>':' — bold calls flown clean earn it back');
+  const box=$("choices"); box.innerHTML="";
+  em.choices.forEach(c=>{
+    const b=document.createElement("button"); b.className="choice";
+    b.innerHTML=`<b>${c.t}</b><span class="dng">${"⚠".repeat(c.risk||1)}</span><span class="pts">+${c.bonus}</span>`+
+      `<small>${c.d}</small><div>${(c.tags||[]).map(t=>`<span class="ctag">${t}</span>`).join("")}</div>`;
+    b.onclick=()=>pick(c,false);
+    box.appendChild(b);
+  });
+  decTimer=decMax;
+  show("decision"); state="decision";
+  sndAlarm();
+  clearInterval(decInterval);
+  decInterval=setInterval(()=>{
+    if(document.hidden) return;   // don't drain the clock while tabbed away
+    decTimer-=0.1;
+    $("timerfill").style.width=Math.max(0,decTimer/decMax*100)+"%";
+    $("timerTxt").textContent=decTimer>0?`DECIDE! ${decTimer.toFixed(1)}s`:"";
+    if(decTimer<=5&&decTimer>0&&Math.abs(decTimer-Math.round(decTimer))<0.05) beep(1000,0.08,"square",0.06);
+    if(decTimer<=0) pick(pick1(flight.em.choices), true);
+  },100);
+}
+function pick(c,hesitated){
+  if(flight.phase==="landing") return;
+  clearInterval(decInterval); sndClick();
+  flight.choice=c; flight.hesitated=hesitated;
+  startLanding();
+}
+
+/* ============================== LANDING SETUP ============================== */
+function startLanding(){
+  const f=flight, c=f.choice;
+  const m=Object.assign({power:1, alt:1500, dist:7000, control:1, water:false, rwyLen:2600, gusts:0,
+    o2:70, relightPower:0.7, shaftStr:0, ceilPad:45, fog:false}, c.mods);
+  f.mechs=new Set(c.mechs||[]);
+  f.power=m.power; f.control=m.control; f.water=m.water; f.gusts=m.gusts;
+  f.rwyLen = m.rwyLen * (f.card.mods&&f.card.mods.short?0.75:1);
+  f.alt=m.alt*0.88; f.dist=m.dist*0.85;   // closer, punchier approaches
+  f.fog = f.fog || m.fog;
+  f.dark = f.dark || f.mechs.has("dark");
+  f.slope=f.alt/f.dist;
+  f.spd=f.ac.appSpd+12; f.vs=-14; f.pitch=1; f.thr=f.power>0?60:0;
+  f.hintT = run.leg<=2 ? 3.2 : 0;
+  f.flaps=1; f.flapsJammed=false; f.gear=false; f.gearNote=false;
+  f.onGround=false; f.rollout=0; f.stopped=false; f.td=null; f.outcome=null;
+  f.callouts={}; f.repNotes=[]; f.mechBonus=0; f.gustSeed=Math.random()*1000;
+  f.gaUsed=false; f.gaT=0; f.autoThr=false;
+  // mech state
+  f.fireT=0; f.fireOut=false; f.bottles=has("bottles")?2:1; f.bottleWasted=0;
+  f.slipping=false; f.slipTouch=false;
+  f.crankN=0; f.cranked=false;
+  f.belly=f.mechs.has("belly"); if(f.belly){ f.noseAtt=60; f.noseSlam=false; f.noseHeld=true; }
+  f.phT=0;
+  f.o2=m.o2+(has("o2plus")?40:0); f.o2Empty=false;
+  f.relit=false; f.relightPower=m.relightPower; f.relightMsg=false;
+  f.crackDmg=0; f.spdCeil=f.ac.appSpd+m.ceilPad; f.glassGone=false;
+  f.ditchSet=false;
+  f.brakeHold=false; // speedbrakes (o2)
+  f.shafts=[];
+  if(f.mechs.has("shafts")){
+    const n = m.shaftStr>0.8?3:2;
+    for(let i=0;i<n;i++) f.shafts.push({d:rnd(900,f.dist*0.75), w:rnd(350,650), str:rnd(13,20)*m.shaftStr});
+  }
+  // generic surprise events
+  f.events=[];
+  if(!f.card.legendary){
+    let n = run.leg<=2?(Math.random()<0.4?1:0) : run.leg<=4?1 : 2;
+    n=Math.min(n, 2);
+    const types=["gust","birdsx","surge"].filter(t=>t!=="surge"||f.power>0.3);
+    for(let i=0;i<n;i++) f.events.push({type:pick1(types), at:rnd(1800,f.dist*0.7), fired:false, warned:false, t:0, band:0});
+  }
+  f.phase="landing";
+  particles.length=0; confetti.length=0;
+  screens.forEach(s=>$(s).classList.add("hidden"));
+  state="landing";
+  updateChips();
+  callout(introLine(f), true, 2.6);
+}
+function introLine(f){
+  if(f.mechs.has("phugoid")) return "CONTROLS DEAD — THROTTLE IS YOUR STICK (W/S)";
+  if(f.mechs.has("slip")) return "TOO HIGH — HOLD SPACE TO SIDESLIP";
+  if(f.mechs.has("relight")) return "GLIDE DOWN — RESTART WHEN PROMPTED";
+  if(f.mechs.has("fire")) return "FIRE SPREADING — LAND FAST, BOTTLE WHEN ARMED";
+  if(f.mechs.has("crank")) return "MASH SPACE — CRANK THAT GEAR DOWN!";
+  if(f.belly) return "BELLY LANDING — FEATHER-SOFT, THEN NOSE UP";
+  if(f.mechs.has("o2")) return "DIVE! SPACE = SPEED BRAKES. WATCH OVERSPEED";
+  if(f.mechs.has("shafts")) return "STORM SHAFTS AHEAD — THREAD BETWEEN THEM";
+  if(f.mechs.has("corridor")) return "GLASS CRACKING — STAY SLOW OR LOSE IT";
+  if(f.water) return "AIM FOR THE WATER — WINGS LEVEL";
+  if(f.power===0) return "NO ENGINES — GLIDE IT IN";
+  return "FLY THE PLANE, CAPTAIN";
+}
+function updateChips(){
+  $("chipLeg").textContent = flight.card.legendary? "FINAL LEG" : `LEG ${run.leg}/7`;
+  $("chipMult").textContent = `×${flight.mult}`;
+  $("hudrepfill").style.width = run.rep+"%";
+}
+
+/* ============================== KEY ACTIONS ============================== */
+function pressKey(code){
+  if(state!=="landing" || !flight || flight.phase!=="landing" || flight.outcome || flight.gaT>0) return;
+  const f=flight;
+  if(code==="KeyF" && !f.onGround){
+    if(f.flapsJammed){ callout("FLAPS JAMMED!",false,1); return; }
+    if(f.flaps>=3) return;
+    const next=f.flaps+1;
+    if(f.spd > FLAPS.maxSpd[next] && Math.random()<0.5){
+      f.flapsJammed=true; callout("FLAPS JAMMED — TOO FAST!",false,1.6); beep(200,0.4,"sawtooth",0.12);
+      f.repNotes.push({t:"Flaps jammed from overspeed extension",v:-4});
+    } else { f.flaps=next; sndClunk(); if(f.spd>FLAPS.maxSpd[next]) callout("FLAPS STRAINING!",false,1); }
+  }
+  if(code==="KeyG" && !f.onGround){
+    if(f.belly){ callout("GEAR WON'T MOVE",false,1); return; }
+    if(f.mechs.has("crank") && !f.cranked){ callout("GEAR JAMMED — CRANK IT! (SPACE)",false,1.4); return; }
+    f.gear=!f.gear; sndClunk();
+  }
+  if(code==="KeyA" && has("autothr") && f.power>0.3){ f.autoThr=!f.autoThr; callout(f.autoThr?"AUTOTHROTTLE ON":"AUTOTHROTTLE OFF",true,1); }
+  if(code==="KeyR") tryGoAround();
+  if(code==="Space") actionPress();
+}
+function actionPress(){
+  const f=flight;
+  if(f.mechs.has("fire") && !f.fireOut){
+    if(f.fireT<12){ f.bottleWasted++; f.bottles--; callout("BOTTLE WASTED — NOT ARMED YET!",false,1.6); beep(200,0.3,"sawtooth",0.1);
+      if(f.bottles<=0) f.repNotes.push({t:"All fire bottles wasted",v:-4}); return; }
+    if(f.bottles>0){
+      f.bottles--;
+      if(Math.random()<0.75){ f.fireOut=true; callout("FIRE OUT! 🔥→💨",true,2); sndChime(); f.mechBonus+=150; f.repNotes.push({t:"Fire extinguished in flight",v:+4}); }
+      else { callout("BOTTLE FIRED... FIRE STILL BURNING",false,1.8); if(f.bottles<=0) f.repNotes.push({t:"Fire could not be put out",v:0}); }
+    }
+    return;
+  }
+  if(f.mechs.has("crank") && !f.cranked && !f.onGround){
+    f.crankN++;
+    beep(240+f.crankN*8,0.05,"square",0.06);
+    if(f.crankN>=25){ f.cranked=true; f.gear=true; sndClunk(); callout("GEAR DOWN — THREE GREEN! 🟢🟢🟢",true,2); f.mechBonus+=100; f.repNotes.push({t:"Gear hand-cranked down",v:+3}); }
+    return;
+  }
+  if(f.mechs.has("relight") && !f.relit && !f.onGround && f.alt<900){
+    if(f.spd<150){ callout("TOO SLOW TO WINDMILL — NEED 150+",false,1.2); return; }
+    beep(180,0.3,"sawtooth",0.1);
+    if(Math.random()<0.4){ f.relit=true; f.power=f.relightPower; f.thr=60; callout("ENGINES RELIT!! 🔥",true,2.2); sndChime(); f.mechBonus+=120; f.repNotes.push({t:"Engine relight in the glide",v:+4}); }
+    else callout("NO LIGHT... TRY AGAIN!",false,0.9);
+    return;
+  }
+  if(f.mechs.has("ditch") && !f.ditchSet && f.alt<500 && !f.onGround){
+    f.ditchSet=true; callout("DITCHING SWITCH — SET ✓",true,1.6); sndClunk(); f.mechBonus+=60;
+    return;
+  }
+}
+function tryGoAround(){
+  const f=flight;
+  if(f.gaUsed){ callout("NO GO-AROUNDS LEFT",false,1.2); return; }
+  if(f.power<0.3){ callout("NO ENGINES — CAN'T GO AROUND",false,1.4); return; }
+  if(f.onGround || f.alt>1400) return;
+  f.gaUsed=true; f.gaT=2.6;
+  if(!has("fuelplus")) f.mult=+(f.mult*0.85).toFixed(2);
+  callout("GO AROUND — FULL POWER!",true,2);
+  beep(300,0.5,"sawtooth",0.12); shake=5;
+  updateChips();
+}
+
+/* ============================== PHYSICS ============================== */
+function stepLanding(dt){
+  const f=flight;
+  if(f.outcome) return;
+  // timers that never pause
+  if(f.mechs.has("fire") && !f.fireOut){
+    f.fireT += dt*(has("bottles")?0.7:1);
+    const ft=f.fireT;
+    if(ft>50&&!f.callouts.f50){f.callouts.f50=1;callout("FIRE SPREADING — CONTROLS STIFF",false,1.8);}
+    if(ft>85&&!f.callouts.f85){f.callouts.f85=1;callout("FIRE IN THE WING — HURRY!",false,1.8);shake=Math.max(shake,4);}
+    if(ft>115&&!f.callouts.f115){f.callouts.f115=1;f.power=0;callout("ENGINE BURNED OUT — GLIDING",false,2);f.repNotes.push({t:"Fire consumed the engine",v:-4});}
+  }
+  if(f.mechs.has("o2") && !f.o2Empty && f.alt>1000){
+    f.o2-=dt;
+    if(f.o2<=0){ f.o2Empty=true; callout("PASSENGER OXYGEN EMPTY!",false,2); f.repNotes.push({t:"Oxygen ran out before descent",v:-8}); }
+  }
+  if(f.mechs.has("corridor") && !f.glassGone){
+    f.spdCeil -= dt*0.27;
+    if(f.spd>f.spdCeil){
+      f.crackDmg += (f.spd-f.spdCeil)*0.22*dt;
+      if(Math.random()<0.05) beep(1800+Math.random()*600,0.05,"square",0.03);
+      if(f.crackDmg>=100){ f.glassGone=true; f.control*=0.55; f.gusts+=0.35; callout("WINDSHIELD SHATTERED!",false,2.2); sndCrash(); shake=10; f.repNotes.push({t:"The windshield let go",v:-8}); }
+    }
+  }
+  // go-around cinematic
+  if(f.gaT>0){
+    f.gaT-=dt;
+    f.thr=100; f.pitch=Math.min(10,f.pitch+8*dt);
+    f.spd+=2*dt; f.vs+= (14-f.vs)*1.2*dt; f.alt+=f.vs*dt;
+    if(f.gaT<=0){
+      f.alt=1250; f.dist=6200; f.spd=f.ac.appSpd+18; f.vs=-12; f.pitch=1; f.flaps=Math.min(f.flaps,1); f.gear=false;
+      callout("BACK ON APPROACH — MAKE IT COUNT",true,2);
+    }
+    return;
+  }
+  // generic events
+  f.events.forEach(ev=>{
+    if(ev.fired) return;
+    if(!ev.warned && f.dist < ev.at+900){
+      ev.warned=true;
+      if(ev.type==="gust") callout(has("radar")?"RADAR: WINDSHEAR AHEAD":"WINDSHEAR WARNING",false,1.6);
+      if(ev.type==="birdsx"){ ev.band=f.alt*rnd(0.5,0.9); callout(`BIRDS AHEAD — FLOCK AT ${Math.round(ev.band)} FT`,false,2); }
+      if(ev.type==="surge") callout("ENGINE 2 RUNNING ROUGH...",false,1.5);
+      beep(700,0.3,"square",0.08);
+    }
+    if(f.dist < ev.at){
+      ev.fired=true;
+      if(ev.type==="gust"){ f.gustT=5; }
+      if(ev.type==="birdsx"){
+        if(Math.abs(f.alt-ev.band)<90){
+          f.spd-=12; shake=8; callout("BIRD STRIKE!",false,1.6); sndThud(true);
+          if(f.power>0){ f.power*=0.85; f.repNotes.push({t:"Second bird strike on approach",v:-3}); }
+          for(let i=0;i<14;i++)particles.push({x:planeScreenX()+rnd(-20,30),y:planeScreenY()+rnd(-10,10),vx:rnd(-150,-40),vy:rnd(-60,60),life:0.7,c:"#c8c8c8",r:2});
+        } else { callout("FLOCK DODGED!",true,1.4); f.mechBonus+=40; }
+      }
+      if(ev.type==="surge"){ f.surgeT=4; callout("ENG 2 SURGE — POWER DROPPING",false,1.6); }
+    }
+  });
+  if(f.gustT>0){ f.gustT-=dt; }
+  if(f.surgeT>0){ f.surgeT-=dt; }
+  const effPower = f.power * (f.surgeT>0?0.45:1);
+
+  const eff=f.control*f.ac.handling;
+  const appSpd=f.ac.appSpd + (3-f.flaps)*10;
+  const stall=f.ac.stall + (3-f.flaps)*8;
+
+  if(!f.onGround){
+    // ----- controls -----
+    if(f.mechs.has("phugoid")){
+      const auth = has("rat")?0.4:0;
+      if(keys["ArrowUp"]) f.pitch+=9*auth*dt;
+      if(keys["ArrowDown"]) f.pitch-=9*auth*dt;
+      if(keys["KeyW"]) f.thr+=40*dt;
+      if(keys["KeyS"]) f.thr-=40*dt;
+      f.thr=Math.max(0,Math.min(100,f.thr));
+      f.phT+=dt;
+      const pitchCmd=Math.max(-6,Math.min(9,(f.thr-52)*0.12));
+      f.pitch += (pitchCmd-f.pitch)*0.55*dt;
+    } else {
+      if(keys["ArrowUp"]) f.pitch+=14*eff*dt;
+      if(keys["ArrowDown"]) f.pitch-=14*eff*dt;
+      if(f.power>0){
+        if(f.autoThr && has("autothr")){
+          const tgt=appSpd+5;
+          f.thr += (f.spd<tgt?40:-40)*dt*Math.min(1,Math.abs(f.spd-tgt)/6);
+        } else {
+          if(keys["KeyW"]) f.thr+=45*dt;
+          if(keys["KeyS"]) f.thr-=45*dt;
+        }
+        f.thr=Math.max(0,Math.min(100,f.thr));
+      } else f.thr=0;
+    }
+    f.pitch=Math.max(-8,Math.min(12,f.pitch));
+    // slip / speedbrakes
+    f.slipping = (f.mechs.has("slip")||f.mechs.has("o2")) && !!keys["Space"];
+
+    // ----- speed -----
+    let acc = f.thr/100*7.6*effPower - 0.026*f.spd - f.pitch*0.28
+            - (f.gear?0.35:0) - FLAPS.drag[f.flaps] + Math.max(0,-f.vs)*0.14
+            - (f.slipping?0.9:0);
+    f.spd += acc*dt;
+    f.spd = Math.max(40,f.spd);
+
+    // ----- vertical -----
+    const sf=f.spd/appSpd;
+    let sink = 21 - 9*sf;
+    if(f.power===0 || effPower===0) { if(has("winglets")) sink*=0.85; sink/=f.ac.glide; }
+    let vsT = f.pitch*2.1*sf + f.thr/100*effPower*9 - sink;
+    if(f.mechs.has("phugoid")) vsT += Math.sin(f.phT*0.85)*4.5;
+    if(f.slipping) vsT -= 13;
+    if(f.alt<45 && f.spd<appSpd*1.05) vsT += 2.2;   // ground effect — no free float when fast
+    if(f.alt<25 && f.thr<70 && vsT>0.2) vsT = 0.2;  // the plane WANTS to land: no ballooning in the flare
+    const stalled = f.spd<stall;
+    if(stalled){ vsT-=(stall-f.spd)*1.3; f.pitch-=5*dt; }
+    const gustNow = f.gusts + (f.gustT>0?0.9:0);
+    if(gustNow>0){
+      const g=Math.sin(performance.now()/230+f.gustSeed)*Math.sin(performance.now()/97);
+      f.vs += g*gustNow*26*dt;
+      f.spd += Math.sin(performance.now()/310+f.gustSeed)*gustNow*7*dt;
+      if(gustNow>0.6) shake=Math.max(shake,2.5);
+    }
+    // windshear shafts
+    f.shafts.forEach(s=>{
+      if(Math.abs(f.dist-s.d)<s.w/2){ f.vs -= s.str*2.6*dt; shake=Math.max(shake,3.5);
+        if(!s.hit){ s.hit=true; callout("DOWNDRAFT!!",false,1); beep(500,0.4,"sawtooth",0.1); } }
+    });
+    f.vs += (vsT-f.vs)*Math.min(1,3.2*dt*(0.5+0.5*eff));
+    // live air — light chop you constantly correct for
+    if(f.alt>60) f.vs += (Math.sin(performance.now()/430+f.gustSeed*3)+Math.sin(performance.now()/167))*1.2*dt;
+    f.alt += f.vs*dt;
+    f.dist -= f.spd*0.62*dt;
+    if(f.hintT>0){ f.hintT-=dt; if(f.hintT<=0) callout("▲▼ PITCH · W/S THROTTLE · F FLAPS · G GEAR",true,3.6); }
+
+    // ----- overspeed (o2 mech) -----
+    if(f.mechs.has("o2")){
+      const lim=f.ac.appSpd+55;
+      if(f.spd>lim && !f.callouts.ovs){ f.callouts.ovs=1; callout("OVERSPEED!!",false,1.4); }
+      if(f.spd>lim){ f.crackDmg+=(f.spd-lim)*0.15*dt; if(f.crackDmg>60&&!f.callouts.ovsD){f.callouts.ovsD=1; f.control*=0.7; f.repNotes.push({t:"Airframe overstressed in the dive",v:-5});} }
+      else if(f.callouts.ovs) f.callouts.ovs=0;
+    }
+
+    // ----- callouts -----
+    const co=f.callouts;
+    [[500,"FIVE HUNDRED"],[100,"ONE HUNDRED"],[50,"FIFTY"],[40,"FORTY"],[30,"THIRTY"],[20,"TWENTY"],[10,"TEN"]]
+      .forEach(([a,txt])=>{ if(f.alt<=a&&!co["a"+a]&&f.vs<0){co["a"+a]=1;callout(txt,true,0.7);beep(500+ (a<60?(60-a)*8:0),0.12,"sine",0.08);} });
+    if(f.alt<800&&f.vs<-26&&!co.sink){co.sink=1;callout("SINK RATE!",false,1.2);beep(700,0.4,"square",0.1);}
+    if(f.alt<400&&f.vs<-32) callout("PULL UP!",false,0.5);
+    if(stalled){ callout("STALL!",false,0.5); if(Math.random()<0.25)beep(1400,0.1,"square",0.06); shake=Math.max(shake,3); }
+    if(f.alt<200 && !f.gear && !f.belly && !f.water && !co.tlg){ co.tlg=1; callout("TOO LOW — GEAR!",false,1.6); beep(650,0.6,"square",0.1); }
+    if(f.slipping && f.alt<70 && !co.wl){ co.wl=1; callout("WINGS LEVEL!!",false,1.2); }
+
+    // ----- touchdown -----
+    if(f.alt<2.5 && f.vs>-1 && f.thr<70) f.alt=0;   // skimming the surface counts as settling on
+    if(f.alt<=0){
+      f.alt=0; f.onGround=true;
+      f.slipTouch=f.slipping;
+      f.td={vs:Math.abs(f.vs)+(f.slipTouch?7:0), spd:f.spd, at:f.dist};
+      touchdownFx();
+    }
+    if(f.dist < -f.rwyLen-200 && f.alt>0) finishLanding("overshoot");
+  } else {
+    // ----- rollout -----
+    let decel = f.water?10 : (f.belly||(!f.gear)?8 : (5.4*f.ac.brakes*(has("brakes")?1.45:1) + (effPower>0.3&&has("reversers")?2.2:0) + (effPower>0.3?1.4:0)));
+    if(f.belly && f.noseAtt>25 && f.spd>70) decel*=0.8;
+    f.spd=Math.max(0,f.spd-decel*dt);
+    f.dist-=f.spd*0.62*dt;
+    if(f.belly){
+      if(keys["ArrowUp"]) f.noseAtt=Math.min(70,f.noseAtt+26*dt);
+      f.noseAtt-=14*dt;
+      if(f.noseAtt<8 && f.spd>90 && !f.noseSlam){ f.noseSlam=true; shake=9; sndThud(true); callout("NOSE SLAMMED DOWN!",false,1.4); f.repNotes.push({t:"Nose slammed during the slide",v:-6}); }
+      if(f.noseAtt<20) f.noseHeld=false;
+    }
+    if(!f.gear||f.water||f.belly){
+      shake=Math.max(shake,f.spd*0.03);
+      if(f.water){ if(Math.random()<0.7)particles.push({x:planeScreenX()+rnd(-10,20),y:groundY()-4,vx:rnd(-140,-60),vy:rnd(-160,-40),life:0.7,c:"#bde4ff",r:2+Math.random()*3}); }
+      else if(Math.random()<0.6) spawnSparks();
+    }
+    if(f.spd<=1&&!f.stopped){ f.stopped=true; finishLanding("stopped"); }
+    if(f.dist<-f.rwyLen-40&&f.spd>25&&!f.water) finishLanding("overrun");
+  }
+}
+
+function softMult(){ const f=flight; let m=1; if(f.belly)m*=0.9; if(has("gearplus"))m*=1.3; return m; }
+function touchdownFx(){
+  const f=flight, v=f.td.vs, soft=softMult();
+  if(!f.gear && !f.belly && !f.water){ sndCrash(); flashRating("GEAR-UP IMPACT!","var(--red)"); shake=14; flash=1; return; }
+  if(v<=6.5*soft){ sndButter(); flashRating("BUTTERRR! 🧈","var(--amber)"); spawnConfetti(); }
+  else if(v<=12*soft){ sndThud(false); flashRating("SMOOTH!","var(--green)"); }
+  else if(v<=19*soft){ sndThud(false); flashRating("FIRM.","#9fb6d8"); shake=5; }
+  else if(v<=27*soft){ sndThud(true); flashRating("HARD LANDING!","var(--red)"); shake=10; }
+  else { sndCrash(); flashRating("CRASH LANDING!","var(--red)"); shake=16; flash=1; }
+  if(f.water) for(let i=0;i<30;i++)particles.push({x:planeScreenX(),y:groundY()-6,vx:rnd(-160,-40),vy:rnd(-220,-60),life:0.9,c:"#bde4ff",r:2+Math.random()*4});
+  if(f.belly) callout("HOLD ▲ — KEEP THE NOSE UP!",true,2.2);
+}
+function flashRating(txt,color){
+  const el=$("ratingflash");
+  el.textContent=txt; el.style.color=color; el.style.display="block";
+  el.style.textShadow=`0 0 30px ${color==="var(--amber)"?"rgba(255,179,0,.7)":"rgba(255,255,255,.4)"}`;
+  setTimeout(()=>el.style.display="none",1800);
+}
+function spawnSparks(){
+  particles.push({x:planeScreenX()+rnd(-20,20),y:groundY()-4,vx:rnd(-220,-120),vy:rnd(-100,-20),life:0.5,c:Math.random()<0.5?"#ffb300":"#ff6a00",r:1.5+Math.random()*2});
+}
+function spawnConfetti(){
+  for(let i=0;i<80;i++)confetti.push({x:Math.random()*W,y:-10-Math.random()*200,vy:60+Math.random()*120,vx:rnd(-30,30),r:3+Math.random()*4,life:4,c:["#ffb300","#39d353","#4aa3d8","#ff3b30","#fff"][i%5],rot:Math.random()*6});
+}
+
+/* ============================== OUTCOME ============================== */
+function finishLanding(how){
+  const f=flight; if(f.outcome) return;
+  const v=f.td?f.td.vs:999, soft=softMult();
+  const tdShort=f.td&&f.td.at>120;
+  const tooFast=f.td&&f.td.spd>f.ac.appSpd+38&&!f.water;
+  const noGear=f.td&&!f.gear&&!f.belly&&!f.water;
+
+  let tier, note;
+  if(how==="overshoot"){tier="crash";note="You floated past the entire runway into the fields beyond.";}
+  else if(how==="overrun"){tier=v<=19*soft?"hard":"crash";note="You couldn't stop and rolled off the end of the runway.";}
+  else if(noGear){tier="crash";note="Touchdown with no landing gear — a shower of sparks and a very long slide.";}
+  else if(tdShort&&!f.water){tier=v<=12*soft?"hard":"crash";note="You touched down short of the runway, in the grass.";}
+  else if(v<=6.5*soft&&!tooFast)tier="butter";
+  else if(v<=12*soft&&!tooFast)tier="smooth";
+  else if(v<=19*soft)tier="firm";
+  else if(v<=27*soft)tier="hard";
+  else tier="crash";
+  if(tooFast&&(tier==="butter"||tier==="smooth")){tier="firm";note="Beautiful touch — but far too fast. The brakes glowed cherry red.";}
+  if(f.water&&tier!=="crash"&&v>12*soft){tier="hard";note="A hard smack onto the water — but the hull held.";}
+  if(f.water&&!f.ditchSet&&tier!=="crash"){note=(note||"")+" Without the ditching switch, water flooded in fast.";f.repNotes.push({t:"Ditching switch never set",v:-5});}
+  if(f.slipTouch){note=(note||"")+" You touched down still slipping — a wingtip kissed the ground.";f.repNotes.push({t:"Landed mid-slip",v:-6});}
+  if(f.belly&&tier!=="crash"&&f.noseHeld&&!f.noseSlam){f.mechBonus+=120;f.repNotes.push({t:"Textbook belly slide — nose held high",v:+4});}
+  if(f.mechs.has("o2")&&!f.o2Empty){f.mechBonus+=80;}
+  if(f.mechs.has("corridor")&&!f.glassGone){f.mechBonus+=80;f.repNotes.push({t:"Glass held all the way down",v:+3});}
+  if(f.mechs.has("crank")&&!f.cranked&&f.td)note=(note||"")+" The gear never came down.";
+  if(f.td&&f.td.at<=-250&&f.td.at>=-700&&!f.water&&tier!=="crash"){f.mechBonus+=100;f.repNotes.push({t:"Touched down right in the zone",v:+2});}
+  if((tier==="butter"||tier==="smooth")&&(f.choice.risk||1)>=2)f.repNotes.push({t:"Bold call, flown clean",v:+(f.choice.risk-1)});
+
+  const landScore={butter:600,smooth:400,firm:220,hard:90,crash:30}[tier];
+  const soulsBonus=tier==="crash"?Math.round(f.pax*0.5):f.pax;
+  let total=(landScore+f.choice.bonus+f.em.diff*60+soulsBonus+f.mechBonus)*f.mult;
+  if(f.hesitated&&!has("acefo")){total-=100;f.repNotes.push({t:"Froze on the MAYDAY call",v:-4});}
+  total=Math.max(0,Math.round(total));
+
+  // reputation
+  let dRep={butter:+6,smooth:+2,firm:-8,hard:-18,crash:-32}[tier];
+  if(how==="overrun"||how==="overshoot"||tdShort) dRep-=8;
+  f.repNotes.forEach(n=>dRep+=n.v);
+  if(dRep<0&&has("crew")) dRep=Math.ceil(dRep/2);
+  const repBefore=run.rep;
+  run.rep=Math.max(0,Math.min(100,run.rep+dRep));
+  let miracled=false;
+  if(run.rep<=0&&has("miracle")&&!run.miracleUsed){run.miracleUsed=true;run.rep=8;miracled=true;}
+
+  run.score+=total;
+  const prevRank=rankIdx();
+  save.xp+=total; save.flights++; save.souls+=f.pax;
+  if(tier==="butter")save.butters++;
+  // encyclopedia
+  const eid=f.em.id;
+  if(!save.ency[eid])save.ency[eid]={seen:1,gold:0};
+  if(tier==="butter")save.ency[eid].gold=1;
+  persist();
+  f.outcome={tier,note,total,landScore,soulsBonus,dRep,repBefore,miracled,rankup:rankIdx()>prevRank?rankIdx():-1,how};
+  setTimeout(showDebrief,tier==="crash"?2200:1600);
+}
+
+function showDebrief(){
+  const f=flight,o=f.outcome;
+  const cfg={butter:["BUTTER! 🧈","var(--amber)"],smooth:["WELL DONE","var(--green)"],firm:["SAFE LANDING","#9fb6d8"],
+    hard:["THAT WAS CLOSE","var(--red)"],crash:["EVERYONE SURVIVED","var(--red)"]}[o.tier];
+  $("dbStamp").textContent=cfg[0];$("dbStamp").style.color=cfg[1];$("dbStamp").style.borderColor=cfg[1];
+  $("dbOutcome").innerHTML=`All <b>${f.pax} souls</b> ${o.tier==="crash"?"evacuated down the slides — every one safe.":"on board are safe."}`;
+  const newFile=!f.wasSeen&&save.ency[f.em.id];
+  $("dbReport").innerHTML=
+    `<b>${f.card.legendary?"LEGENDARY COMPLETE":"LEG "+run.leg+" REPORT"}</b> — ${f.em.name}<br>`+
+    `<b>Decision:</b> ${f.choice.t}<br>`+
+    `<b>Touchdown:</b> ${f.td?Math.round(f.td.vs*30)+" fpm at "+Math.round(f.td.spd)+" kts":"—"}<br>`+
+    (o.note?`<b>Investigator's note:</b> ${o.note}<br>`:"")+
+    `<b>New incident file:</b> 📕 ${ENCY[f.em.id]?ENCY[f.em.id].n:f.em.name}${save.ency[f.em.id]&&save.ency[f.em.id].gold?' <span class="gold">★</span>':""}`;
+  $("dbRepFill").style.width=o.repBefore+"%";
+  requestAnimationFrame(()=>setTimeout(()=>{$("dbRepFill").style.width=run.rep+"%";},60));
+  $("dbRepNum").textContent=(o.dRep>=0?"+":"")+o.dRep+"%";
+  $("dbRepNum").style.color=o.dRep>=0?"var(--green)":"var(--red)";
+  $("dbRepNotes").innerHTML=f.repNotes.map(n=>`<div>${n.v>=0?"🟢":"🔴"} ${n.t} (${n.v>=0?"+":""}${n.v}%)</div>`).join("")+
+    (o.miracled?'<div class="gold">🍀 THE MIRACLE CHARM SAVED YOUR CAREER</div>':"");
+  $("dbScore").innerHTML=
+    `<div class="statline"><span>Landing</span><b class="mono">+${o.landScore}</b></div>`+
+    `<div class="statline"><span>Decision + difficulty</span><b class="mono">+${f.choice.bonus+f.em.diff*60}</b></div>`+
+    (f.mechBonus?`<div class="statline"><span>Airmanship</span><b class="mono">+${f.mechBonus}</b></div>`:"")+
+    `<div class="statline"><span>Souls</span><b class="mono">+${o.soulsBonus}</b></div>`+
+    `<div class="statline"><span>Route multiplier</span><b class="mono">×${f.mult}</b></div>`+
+    `<div class="statline" style="font-size:16px;border-bottom:none"><span><b>LEG SCORE</b></span><b class="mono gold">${o.total}</b></div>`+
+    `<div class="statline" style="border-bottom:none"><span>Shift total</span><b class="mono">${run.score}</b></div>`;
+  const ru=$("dbRankup");
+  if(o.rankup>=0){ru.classList.remove("hidden");
+    let msg=`★ PROMOTED: ${RANKS[o.rankup].t.toUpperCase()} ★`;
+    if(o.rankup<AIRCRAFT.length)msg+=`<br>NEW AIRCRAFT UNLOCKED: ${AIRCRAFT[Math.min(o.rankup,AIRCRAFT.length-1)].name}`;
+    ru.innerHTML=msg;sndChime();setTimeout(sndChime,400);}
+  else ru.classList.add("hidden");
+  show("debrief"); state="menus";
+}
+$("btnContinue").onclick=()=>{
+  sndClick();
+  if(run.rep<=0) return endRun(false);
+  if(flight.card.legendary) return endRun(true);
+  run.leg++;
+  openDraft();
+};
+function endRun(victory){
+  run.over=true;
+  if(victory){save.runsWon++;run.score+=1500;save.xp+=1500;}
+  if(run.score>save.best)save.best=run.score;
+  persist();
+  $("roStamp").textContent=victory?"SHIFT COMPLETE ★":"GROUNDED";
+  $("roStamp").style.color=victory?"var(--amber)":"var(--red)";
+  $("roStamp").style.borderColor=victory?"var(--amber)":"var(--red)";
+  $("roText").innerHTML=victory?
+    `Seven flights. Seven emergencies. Every soul home safe.<br>The board hangs your photo in the lobby.`:
+    `The review board takes your wings... for now.<br>You survived <b>${run.leg-1}</b> leg${run.leg-1===1?"":"s"}. The sky will wait.`;
+  $("roReport").innerHTML=
+    `<b>FINAL SHIFT SCORE:</b> <span class="gold mono" style="font-size:18px">${run.score}</span>${victory?' <span class="gold">(+1500 legend bonus)</span>':""}<br>`+
+    `<b>Aircraft:</b> ${run.ac.name} · <b>Upgrades collected:</b> ${Object.keys(run.upgrades).map(u=>UPGRADES.find(x=>x.id===u).icon).join(" ")||"none"}<br>`+
+    `<b>Career XP:</b> ${save.xp} · <b>Best shift ever:</b> ${save.best}`;
+  show("runover"); state="menus";
+}
+
+/* ============================== ENCYCLOPEDIA ============================== */
+function openEncy(){
+  const grid=$("encyGrid");grid.innerHTML="";$("encyDetail").classList.add("hidden");
+  [...EMERGENCIES,...LEGENDARIES].forEach(em=>{
+    const e=ENCY[em.id],got=save.ency[em.id];
+    const b=document.createElement("button");
+    b.className="ecard"+(got?"":" locked");
+    b.innerHTML=got?
+      `<span class="estamp">${got.gold?"★":""}</span><div class="en">${e.n}</div><div class="ey">${e.y||"—"} · ${e.ac}</div>`:
+      `<div class="en">???</div><div class="ey">Survive it to unlock</div>`;
+    b.onclick=()=>{ if(!got){beep(180,0.15);return;} sndClick();
+      $("encyDetail").classList.remove("hidden");
+      $("encyDetail").innerHTML=`<b class="gold">${e.n}</b> ${got.gold?'<span class="gold">★ GOLD — buttered it</span>':""}<br>
+        <span style="opacity:.7">${e.y||""} · ${e.ac}</span><br><br>${e.s}<br><br><b>✈ ${e.m}</b>`;
+    };
+    grid.appendChild(b);
+  });
+  show("ency");
+}
+
+/* ============================== RENDER ============================== */
+const FT=0.42, MPX=0.34;
+function planeScreenX(){return W*0.28;}
+function planeScreenY(){
+  const f=flight;
+  return Math.min(H-140,Math.max(90,H-150-Math.min(f.alt,300)*FT))-Math.max(0,(f.alt-300))*0.06;
+}
+function groundY(){return planeScreenY()+flight.alt*FT;}
+
+function draw(dt){
+  ctx.save();
+  if(shake>0){ctx.translate((Math.random()-0.5)*shake*2,(Math.random()-0.5)*shake*2);shake=Math.max(0,shake-14*dt);}
+  const dark=flight&&flight.dark&&(state==="landing"||state==="cruise");
+  const storm=flight&&flight.mechs&&flight.mechs.has&&flight.mechs.has("shafts")&&state==="landing";
+  const grad=ctx.createLinearGradient(0,0,0,H);
+  if(dark){grad.addColorStop(0,"#050816");grad.addColorStop(1,"#101b33");}
+  else if(storm){grad.addColorStop(0,"#26303f");grad.addColorStop(1,"#3d4a5c");}
+  else{grad.addColorStop(0,"#2a5f9e");grad.addColorStop(1,"#8fc3e8");}
+  ctx.fillStyle=grad;ctx.fillRect(-20,-20,W+40,H+40);
+  if(dark){ctx.fillStyle="#fff";for(let i=0;i<40;i++){ctx.globalAlpha=0.3+((i*31)%70)/100;ctx.fillRect((i*137)%W,(i*89)%(H*0.5),2,2);}ctx.globalAlpha=1;}
+  const spdPx=flight&&state!=="title"&&state!=="menus"?(state==="cruise"?130:flight.spd*0.8):30;
+  ctx.fillStyle=storm?"rgba(120,132,150,.8)":dark?"rgba(70,80,105,.6)":"rgba(255,255,255,.75)";
+  clouds.forEach(c=>{
+    c.x-=spdPx*c.s*0.25*dt;
+    if(c.x<-c.w*2){c.x=W+c.w;c.y=30+Math.random()*280;}
+    ctx.beginPath();ctx.ellipse(c.x,c.y,c.w,c.w*0.32,0,0,7);ctx.ellipse(c.x+c.w*0.5,c.y-c.w*0.15,c.w*0.6,c.w*0.24,0,0,7);ctx.fill();
+  });
+  if(storm&&Math.random()<0.012){ctx.fillStyle="rgba(255,255,255,.85)";ctx.fillRect(0,0,W,H);}
+
+  if(state==="cruise")drawCruise(dt);
+  else drawLanding(dt);
+
+  particles.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=380*dt;p.life-=dt;
+    ctx.globalAlpha=Math.max(0,p.life*1.6);ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();});
+  particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
+  confetti.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.rot+=3*dt;p.life-=dt;
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.c;ctx.fillRect(-p.r,-p.r*0.5,p.r*2,p.r);ctx.restore();});
+  confetti=confetti.filter(p=>p.life>0&&p.y<H+20);
+  if(flash>0){ctx.fillStyle=`rgba(255,60,40,${flash*0.4})`;ctx.fillRect(-20,-20,W+40,H+40);flash=Math.max(0,flash-1.6*dt);}
+  ctx.restore();
+}
+
+function drawCruise(dt){
+  const f=flight;
+  f.cruiseT+=dt;
+  const bob=Math.sin(f.cruiseT*1.7)*5;
+  drawPlane(W*0.42,H*0.42+bob,f.ac,false,1.15,0);
+  ctx.fillStyle="rgba(255,255,255,.85)";ctx.font="600 15px system-ui";ctx.textAlign="center";
+  ctx.fillText(`ELLIS AIR 11 · leg ${flight.card.legendary?"FINAL":run.leg+" of 7"} · ${f.pax} souls aboard · cruising...`,W/2,H-40);
+  if(f.cruiseT>=f.cruiseDur&&f.phase==="cruise"){f.phase="alarm";f.alarmT=0;sndAlarm();shake=8;flash=1;}
+  if(f.phase==="alarm"){
+    f.alarmT+=dt;
+    if(Math.floor(f.alarmT*3)%2===0){
+      ctx.fillStyle="rgba(255,30,20,.28)";ctx.fillRect(-20,-20,W+40,H+40);
+      ctx.fillStyle="#fff";ctx.font="900 54px system-ui";ctx.fillText("⚠ MAYDAY ⚠",W/2,H*0.25);
+    }
+    shake=Math.max(shake,4);
+    if(f.alarmT>1.6){f.phase="decision";startDecision();}
+  }
+  ctx.textAlign="left";
+}
+
+function drawLanding(dt){
+  if(!flight||flight.phase!=="landing")return;
+  const f=flight;
+  const px=planeScreenX(), py=f.onGround?groundY()-16*f.ac.size-(f.gear?10:2):planeScreenY();
+  const gy=groundY();
+  const fogHide=f.fog&&f.alt>350;
+
+  if(gy<H+60){
+    ctx.fillStyle=f.dark?"#0d1a12":"#2f6b3a";
+    ctx.fillRect(-20,gy,W+40,H-gy+40);
+    ctx.fillStyle="rgba(0,0,0,.12)";
+    const off=(f.dist*MPX)%80;
+    for(let x=-off;x<W;x+=80)ctx.fillRect(x,gy+8,34,4);
+    const thrX=px+f.dist*MPX, endX=thrX+f.rwyLen*MPX;
+    if(endX>-50&&thrX<W+2000&&!fogHide){
+      if(f.water){
+        ctx.fillStyle="#1d4e7a";ctx.fillRect(-20,gy,W+40,H-gy+40);
+        ctx.strokeStyle="rgba(190,228,255,.5)";ctx.lineWidth=2;
+        for(let x=-((f.dist*MPX)%60);x<W;x+=60){ctx.beginPath();ctx.moveTo(x,gy+14+Math.sin(x*0.05+performance.now()/400)*3);ctx.lineTo(x+26,gy+14+Math.sin(x*0.05+2)*3);ctx.stroke();}
+        ctx.fillStyle="rgba(40,60,90,.9)";
+        for(let i=0;i<14;i++){const bx=(i*97)%W;const bh=40+(i*53)%90;ctx.fillRect(bx,gy-bh,34,bh);}
+        ctx.fillStyle="rgba(255,235,150,.7)";
+        for(let i=0;i<40;i++)ctx.fillRect(((i*61)%W)+4,gy-10-((i*37)%80),3,3);
+      }else{
+        ctx.fillStyle="#3a3f47";ctx.fillRect(thrX,gy,f.rwyLen*MPX,26);
+        if(f.belly){ctx.fillStyle="rgba(255,255,255,.75)";ctx.fillRect(thrX+30,gy,f.rwyLen*MPX-60,10);}
+        ctx.fillStyle="#e8e8e8";
+        for(let i=0;i<6;i++)ctx.fillRect(thrX+6,gy+3+i*3.6,26,2);
+        for(let x=thrX+60;x<endX-30;x+=52)ctx.fillRect(x,gy+11,26,3.4);
+        // touchdown zone — aim here
+        ctx.fillStyle="rgba(57,211,83,.20)";ctx.fillRect(thrX+250*MPX,gy,450*MPX,26);
+        ctx.fillStyle="#e8e8e8";
+        ctx.fillRect(thrX+300*MPX,gy+3,16,8);ctx.fillRect(thrX+300*MPX,gy+15,16,8);
+        ctx.fillStyle="#fff";ctx.font="bold 15px monospace";ctx.fillText("27",thrX+40,gy+20);
+        ctx.fillStyle="#d33";ctx.fillRect(endX-6,gy,6,26);
+        ctx.fillStyle="#ffd24a";
+        for(let i=1;i<=6;i++){const lx=thrX-i*34;if(lx>-10&&lx<W+10)ctx.fillRect(lx,gy+2,4,4);}
+        if(f.dark){ // runway edge lights
+          for(let x=thrX;x<endX;x+=40){ctx.fillStyle="#ffe9a0";ctx.fillRect(x,gy-2,3,3);ctx.fillRect(x,gy+26,3,3);}
+          if(Math.floor(performance.now()/240)%2===0){ctx.fillStyle="#fff";ctx.fillRect(thrX-((Math.floor(performance.now()/240))%6)*34,gy+1,5,5);}
+        }
+        ctx.fillStyle="rgba(70,80,95,.9)";
+        ctx.fillRect(endX+80,gy-52,14,52);ctx.fillRect(endX+70,gy-64,34,14);ctx.fillRect(endX+140,gy-30,70,30);
+        ctx.fillStyle="#d43a2f";
+        ctx.fillRect(thrX+f.rwyLen*MPX*0.4,gy+30,22,9);ctx.fillRect(thrX+f.rwyLen*MPX*0.6,gy+34,22,9);
+        if(Math.floor(performance.now()/180)%2===0){ctx.fillStyle="#ff5b4a";ctx.fillRect(thrX+f.rwyLen*MPX*0.4+8,gy+26,5,4);}
+        else{ctx.fillStyle="#4aa3ff";ctx.fillRect(thrX+f.rwyLen*MPX*0.6+8,gy+30,5,4);}
+      }
+    }
+    if(fogHide||f.fog){ // fog band
+      const a=fogHide?0.85:Math.max(0,(f.alt-150)/350)*0.85;
+      if(a>0.02){const fg=ctx.createLinearGradient(0,gy-90,0,gy+40);fg.addColorStop(0,"rgba(190,200,215,0)");fg.addColorStop(0.5,`rgba(190,200,215,${a})`);fg.addColorStop(1,`rgba(190,200,215,${a*0.9})`);
+      ctx.fillStyle=fg;ctx.fillRect(-20,gy-90,W+40,160);}
+    }
+  }else{
+    ctx.fillStyle="rgba(255,255,255,.25)";ctx.fillRect(-20,H*0.72,W+40,3);
+  }
+
+  // windshear shafts
+  f.shafts.forEach(s=>{
+    const sx=px+(f.dist-s.d)*MPX, sw=s.w*MPX;
+    if(sx+sw/2>-40&&sx-sw/2<W+40){
+      const sg=ctx.createLinearGradient(0,0,0,H);
+      sg.addColorStop(0,"rgba(60,70,90,.55)");sg.addColorStop(1,"rgba(90,105,130,.35)");
+      ctx.fillStyle=sg;ctx.fillRect(sx-sw/2,0,sw,Math.min(gy,H));
+      ctx.strokeStyle="rgba(180,200,230,.35)";ctx.lineWidth=1.5;
+      for(let i=0;i<6;i++){const rx=sx-sw/2+((i*sw/6+performance.now()/9)%sw);ctx.beginPath();ctx.moveTo(rx,20);ctx.lineTo(rx-8,Math.min(gy,H));ctx.stroke();}
+      if(has("radar")){ctx.strokeStyle="var(--red)";ctx.strokeStyle="#ff5b4a";ctx.setLineDash([8,6]);ctx.strokeRect(sx-sw/2,4,sw,Math.min(gy,H)-8);ctx.setLineDash([]);
+        ctx.fillStyle="#ff5b4a";ctx.font="bold 12px system-ui";ctx.fillText("⚠ DOWNDRAFT",sx-38,26);}
+    }
+  });
+
+  // fire smoke
+  if(f.mechs.has("fire")&&!f.fireOut&&!f.onGround){
+    particles.push({x:px+10,y:py+12,vx:rnd(-220,-160),vy:rnd(-15,15),life:0.8,c:Math.random()<0.3?"#ff7a30":"rgba(60,60,60,0.9)",r:3+Math.random()*5});
+  }
+  const bank=f.slipping?-14:0;
+  drawPlane(px,py,f.ac,f.gear,f.ac.size,f.pitch,bank,f.belly&&f.onGround?f.noseAtt:-1);
+
+  // ash windshield frost
+  if(f.mechs.has("relight")&&f.mechs.has("dark")||f.em.id==="ash"||f.em.id==="lg_ashes"){
+    ctx.fillStyle="rgba(150,140,125,.32)";ctx.fillRect(-20,-20,W+40,H+40);
+    ctx.fillStyle="rgba(170,160,150,.25)";
+    for(let i=0;i<24;i++)ctx.fillRect((i*151)%W,(i*97)%H,60+(i*37)%90,2);
+  }
+
+  updateHUD(dt);
+  stepLanding(dt);
+}
+
+function updateHUD(dt){
+  const f=flight;
+  const appE=f.ac.appSpd+(3-f.flaps)*10, tgt=Math.round(appE+5);
+  $("gSpd").textContent=Math.round(f.spd);
+  $("gSpdT").textContent="TGT "+tgt;
+  $("gAlt").textContent=Math.max(0,Math.round(f.alt));
+  const vsD=Math.round(f.vs*30);
+  $("gVs").textContent=(vsD>0?"+":"")+vsD;
+  let vsCol=f.vs<-24?"var(--red)":f.vs<-16?"var(--amber)":"var(--text)";
+  if(has("simtime")&&f.alt<400){const v=Math.abs(f.vs);vsCol=v<=6.5?"var(--amber)":v<=12?"var(--green)":v<=19?"#9fb6d8":"var(--red)";}
+  $("gVs").style.color=vsCol;
+  if(f.dist<0){
+    const remain=Math.max(0,f.rwyLen+f.dist);
+    $("gDistH").textContent="RWY";$("gDistL").textContent="LEFT";
+    $("gDist").textContent=(remain/1000).toFixed(1);
+    $("gDist").style.color=remain<600?"var(--red)":"var(--amber)";
+  } else {
+    $("gDistH").textContent="DIST";$("gDistL").textContent="KM";
+    $("gDist").textContent=(f.dist/1000).toFixed(1);
+    $("gDist").style.color="";
+  }
+  $("gThr").textContent=Math.round(f.thr)+"%"+(f.autoThr?" A":"");
+  const effP=f.power*(f.surgeT>0?0.45:1);
+  $("gEng").textContent=effP===0?"NO ENG":effP<0.7?"ENG ⚠":"ENG OK";
+  $("gEng").style.color=effP===0?"var(--red)":effP<0.7?"var(--amber)":"";
+  $("gFlp").textContent=f.flapsJammed?"JAM":f.flaps;
+  $("gFlp").style.color=f.flapsJammed?"var(--red)":"";
+  $("gGear").textContent=f.gear?"DN":(f.belly?"—":"UP");
+  $("gGear").style.color=f.gear?"var(--green)":(f.alt<300&&!f.belly&&!f.water?"var(--red)":"");
+  if(f.mechs.has("corridor")&&!f.glassGone){$("gSpd").style.color=f.spd>f.spdCeil?"var(--red)":f.spd>f.spdCeil-12?"var(--amber)":"var(--text)";}
+  else if(f.mechs.has("o2")&&f.spd>f.ac.appSpd+55){$("gSpd").style.color="var(--red)";}
+  else{const dev=f.spd-tgt;$("gSpd").style.color=Math.abs(dev)<=8?"var(--green)":dev>25?"var(--red)":dev>8?"var(--amber)":f.spd<f.ac.stall+(3-f.flaps)*8+6?"var(--red)":"var(--amber)";}
+  // landing checklist
+  if(!f.onGround&&!f.outcome){
+    $("checklist").classList.remove("hidden");
+    const ckF=$("ckF"),ckG=$("ckG"),ckS=$("ckS");
+    if(f.flapsJammed){ckF.textContent="FLAPS JAMMED";ckF.className="ck bad";}
+    else if(f.flaps===3){ckF.textContent="FLAPS 3 ✓";ckF.className="ck done";}
+    else if(f.spd<FLAPS.maxSpd[f.flaps+1]-2){ckF.textContent=`FLAPS ${f.flaps}/3 — PRESS F`;ckF.className="ck now";}
+    else{ckF.textContent=`FLAPS ${f.flaps}/3 · too fast`;ckF.className="ck";}
+    if(f.belly||f.water){ckG.textContent="GEAR STAYS UP ✓";ckG.className="ck done";}
+    else if(f.mechs.has("crank")&&!f.cranked){ckG.textContent="GEAR: MASH SPACE";ckG.className=f.alt<800?"ck bad":"ck now";}
+    else if(f.gear){ckG.textContent="GEAR DOWN ✓";ckG.className="ck done";}
+    else{ckG.textContent="GEAR — PRESS G";ckG.className=f.alt<300?"ck bad":f.alt<1200?"ck now":"ck";}
+    if(Math.abs(f.spd-tgt)<=8){ckS.textContent=`SPEED ${Math.round(f.spd)} ✓`;ckS.className="ck done";}
+    else{ckS.textContent=`SPEED ${Math.round(f.spd)} → ${tgt} ${f.power>0?"(W/S)":"(nose dn = faster)"}`;ckS.className=f.spd-tgt>30?"ck bad":"ck now";}
+  } else $("checklist").classList.add("hidden");
+  if(f.dist>50){
+    const r=f.alt/Math.max(f.dist*f.slope,1);
+    const whites=r>1.35?4:r>1.12?3:r>0.88?2:r>0.65?1:0;
+    for(let i=0;i<4;i++)$("p"+i).className="papilite "+(i<whites?"w":"r");
+  }
+  // meters
+  let mh="";
+  if(f.mechs.has("fire")&&!f.fireOut) mh+=meter("🔥 FIRE",Math.min(1,f.fireT/115),"#ff5b4a");
+  if(f.mechs.has("o2")) mh+=meter("💨 O₂",Math.max(0,f.o2/(75+(has("o2plus")?40:0))),"#4aa3d8");
+  if(f.mechs.has("corridor")&&!f.glassGone) mh+=meter("🪟 CRACKS",Math.min(1,f.crackDmg/100),"#ffd24a");
+  if(f.mechs.has("crank")&&!f.cranked) mh+=meter("🛞 CRANK",f.crankN/25,"#39d353");
+  $("meters").innerHTML=mh;
+  // action bar
+  const at=$("actionTxt");
+  let act=null,urgent=false;
+  if(f.gaT>0){act=null;}
+  else if(f.mechs.has("fire")&&!f.fireOut&&f.bottles>0){act=f.fireT<12?`FIRE BOTTLE ARMING... ${Math.ceil(12-f.fireT)}`:`SPACE — FIRE THE BOTTLE (${f.bottles} left)`;urgent=f.fireT>=12;}
+  else if(f.mechs.has("crank")&&!f.cranked&&!f.onGround){act=`MASH SPACE — CRANK ${f.crankN}/25${f.alt<600?" — HURRY!":""}`;urgent=f.alt<600;}
+  else if(f.mechs.has("relight")&&!f.relit&&!f.onGround){act=f.alt<900?`SPACE — RESTART ATTEMPT (need 150+ kts)`:`GLIDE BELOW 900 FT TO ATTEMPT RESTART`;urgent=f.alt<900;}
+  else if(f.mechs.has("ditch")&&!f.ditchSet&&!f.onGround){act=f.alt<500?"SPACE — SET DITCHING SWITCH":"DITCHING SWITCH BELOW 500 FT";urgent=f.alt<500;}
+  else if(f.mechs.has("slip")&&!f.onGround&&f.alt>90){act="HOLD SPACE — SIDESLIP (dump height, keep speed)";}
+  else if(f.mechs.has("o2")&&!f.onGround&&f.alt>900){act="HOLD SPACE — SPEED BRAKES";}
+  else if(f.belly&&f.onGround&&f.spd>60){act="HOLD ▲ — KEEP THE NOSE UP";urgent=true;}
+  if(act){at.textContent=act;at.classList.remove("hidden");at.classList.toggle("urgent",urgent);}
+  else at.classList.add("hidden");
+  const ga=$("gahint");
+  if(!f.gaUsed&&f.power>0.3&&!f.onGround&&f.alt<1400&&!f.outcome){ga.classList.remove("hidden");}
+  else ga.classList.add("hidden");
+}
+function meter(lbl,frac,col){
+  return `<div class="meter"><span>${lbl}</span><div class="mtrack"><i style="width:${Math.round(frac*100)}%;background:${col}"></i></div></div>`;
+}
+
+/* ---------- plane drawing ---------- */
+function drawPlane(x,y,ac,gearDown,size,pitchDeg=0,bank=0,noseAtt=-1){
+  const s=size*0.9;
+  ctx.save();
+  ctx.translate(x,y);
+  let rot=-(pitchDeg||0)*Math.PI/180*0.6;
+  if(noseAtt>=0) rot=-(noseAtt/70*8)*Math.PI/180;
+  ctx.rotate(rot);
+  if(bank) ctx.transform(1,bank*0.006,0,1,0,0);
+  const L=118*s,R=13*s;
+  if(gearDown){
+    ctx.strokeStyle="#333";ctx.lineWidth=3*s;
+    ctx.beginPath();ctx.moveTo(-L*0.08,R*0.5);ctx.lineTo(-L*0.08,R+14*s);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(L*0.30,R*0.4);ctx.lineTo(L*0.30,R+13*s);ctx.stroke();
+    ctx.fillStyle="#1a1a1a";
+    ctx.beginPath();ctx.arc(-L*0.08,R+15*s,5.5*s,0,7);ctx.arc(-L*0.08-9*s,R+15*s,5.5*s,0,7);ctx.fill();
+    ctx.beginPath();ctx.arc(L*0.30,R+14*s,4.5*s,0,7);ctx.fill();
+  }
+  ctx.fillStyle=shade(ac.color,-25);
+  ctx.beginPath();
+  ctx.moveTo(-L*0.46,-R*0.25);ctx.lineTo(-L*0.62,-R*0.3-9*s);ctx.lineTo(-L*0.52,-R*0.3-9*s);ctx.lineTo(-L*0.36,-R*0.2);ctx.closePath();ctx.fill();
+  const g=ctx.createLinearGradient(0,-R,0,R);
+  g.addColorStop(0,"#fdfdfd");g.addColorStop(0.55,"#e9edf2");g.addColorStop(1,"#b9c2cc");
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.moveTo(L*0.5,0);
+  ctx.quadraticCurveTo(L*0.5,-R,L*0.34,-R);ctx.lineTo(-L*0.34,-R);
+  ctx.quadraticCurveTo(-L*0.56,-R,-L*0.5,-R*0.1);
+  ctx.quadraticCurveTo(-L*0.47,R*0.75,-L*0.3,R*0.85);ctx.lineTo(L*0.3,R);
+  ctx.quadraticCurveTo(L*0.48,R,L*0.5,0);ctx.closePath();ctx.fill();
+  ctx.fillStyle=ac.color;
+  ctx.beginPath();
+  ctx.moveTo(L*0.47,R*0.25);ctx.lineTo(-L*0.42,R*0.25);
+  ctx.quadraticCurveTo(-L*0.44,R*0.55,-L*0.3,R*0.8);ctx.lineTo(L*0.3,R*0.95);
+  ctx.quadraticCurveTo(L*0.46,R*0.85,L*0.47,R*0.25);ctx.closePath();ctx.fill();
+  ctx.fillStyle=ac.color;
+  ctx.beginPath();
+  ctx.moveTo(-L*0.34,-R*0.6);ctx.lineTo(-L*0.44,-R-30*s);ctx.lineTo(-L*0.55,-R-30*s);ctx.lineTo(-L*0.5,-R*0.2);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#fff";ctx.font=`bold ${15*s}px system-ui`;
+  ctx.fillText("E",-L*0.505,-R-12*s);
+  if(ac.code==="A388"){ctx.fillStyle="rgba(120,140,160,.35)";ctx.fillRect(-L*0.3,-R*0.55,L*0.72,2.5*s);}
+  if(ac.code==="B744"){ctx.fillStyle="#e9edf2";ctx.beginPath();ctx.moveTo(L*0.18,-R);ctx.quadraticCurveTo(L*0.30,-R-9*s,L*0.44,-R*0.5);ctx.lineTo(L*0.18,-R*0.5);ctx.closePath();ctx.fill();}
+  ctx.fillStyle="#22405f";
+  for(let wx=L*0.30;wx>-L*0.30;wx-=8.5*s)ctx.fillRect(wx,-R*0.42,3.4*s,3.4*s);
+  ctx.beginPath();
+  ctx.moveTo(L*0.47,-R*0.42);ctx.lineTo(L*0.38,-R*0.62);ctx.lineTo(L*0.33,-R*0.35);ctx.closePath();ctx.fill();
+  ctx.fillStyle=shade(ac.color,-35);
+  ctx.beginPath();
+  ctx.moveTo(L*0.12,-R*0.05);ctx.lineTo(-L*0.26,R*0.62);ctx.lineTo(-L*0.12,R*0.72);ctx.lineTo(L*0.2,R*0.18);ctx.closePath();ctx.fill();
+  const engY=R*0.55,engX=[-L*0.02];
+  if(ac.eng===2)engX.push(-L*0.2);
+  engX.forEach(ex=>{
+    ctx.fillStyle="#8f99a5";ctx.beginPath();ctx.ellipse(ex,engY+7*s,13*s,7*s,0,0,7);ctx.fill();
+    ctx.fillStyle="#39424c";ctx.beginPath();ctx.ellipse(ex+11*s,engY+7*s,2.5*s,6*s,0,0,7);ctx.fill();
+  });
+  ctx.restore();
+}
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  let r=(n>>16)+amt,g=((n>>8)&255)+amt,b=(n&255)+amt;
+  return `rgb(${Math.max(0,Math.min(255,r))},${Math.max(0,Math.min(255,g))},${Math.max(0,Math.min(255,b))})`;
+}
+
+/* ============================== LOOP ============================== */
+let calloutT=0;
+function callout(txt,info=false,dur=1.4){
+  const el=$("callout");
+  el.textContent=txt;el.className=info?"info":"";el.style.display="block";
+  calloutT=dur;
+}
+function frame(t){
+  let dt=(t-tPrev)/1000;tPrev=t;dt=Math.min(dt,0.05);
+  draw(dt);
+  if(calloutT>0){calloutT-=dt;if(calloutT<=0)$("callout").style.display="none";}
+  $("touch").style.display=(isTouch&&state==="landing")?"flex":"none";
+  $("hud").style.display=state==="landing"?"flex":"none";
+  $("meters").style.display=state==="landing"?"flex":"none";
+  if(state!=="landing"){$("actionTxt").classList.add("hidden");$("gahint").classList.add("hidden");$("checklist").classList.add("hidden");}
+  requestAnimationFrame(frame);
+}
+refreshCareer();
+show("title");
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
